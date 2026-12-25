@@ -48,6 +48,9 @@ function head(route: Route): string {
   ].filter(Boolean).join('\n    ');
 }
 
+/** What the page is about, for readers and search engines that don't run the games. */
+const about = (route: Route): string => `<p>${safe(pageDescription(route))}</p>`;
+
 /** The preview is one page, and says what it is to Claude instead of to search engines. */
 const PREVIEW_HEAD = `<title>Vocabrawl</title>
     <meta name="claude:search" content="Vocabrawl, a website of seven quick word games: Crack (find a five-letter word in six guesses, like Wordle), Duel, Scramble, Grid (like Boggle), Ladder, Fuse and Blitz. Pick a colourful tile, choose bots or share the screen with friends, and play against the clock. Brawl plays three games in a row." />`;
@@ -57,18 +60,18 @@ function pages(mode: string): Plugin {
   return {
     name: 'pages',
     enforce: 'post',
-    transformIndexHtml: { order: 'pre', handler: (html, { server }) => (server ? html.replace('<!--page-->', head('home')) : html) },
+    transformIndexHtml: { order: 'pre', handler: (html, { server }) => (server ? html.replace('<!--page-->', head('home')).replace('<!--about-->', about('home')) : html) },
     generateBundle(_, bundle) {
       const { 'index.html': file, '404.html': missing } = bundle;
       if (file?.type !== 'asset') throw new Error('There is no page to copy');
       const page = String(file.source);
       const locked = (html: string) => html.replace('<meta charset="utf-8" />', `<meta charset="utf-8" />\n    <meta http-equiv="Content-Security-Policy" content="${POLICY}" />`);
       if (isPreview(mode)) {
-        file.source = page.replace('<!--page-->', PREVIEW_HEAD).replace('data-root="./"', 'data-root="./" data-pages="one"').replace(/\s*<link rel="manifest"[^>]*>/, '');
+        file.source = page.replace('<!--page-->', PREVIEW_HEAD).replace('<!--about-->', about('home')).replace('data-root="./"', 'data-root="./" data-pages="one"').replace(/\s*<link rel="manifest"[^>]*>/, '');
         return;
       }
       for (const route of ROUTES) {
-        const source = locked(page).replace('<!--page-->', head(route));
+        const source = locked(page).replace('<!--page-->', head(route)).replace('<!--about-->', about(route));
         if (route === 'home') file.source = source;
         // One folder down, so everything else is one folder up.
         else this.emitFile({ type: 'asset', fileName: `${route}/index.html`, source: source.replaceAll('"./', '"../') });

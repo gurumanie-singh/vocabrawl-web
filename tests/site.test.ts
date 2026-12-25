@@ -31,7 +31,7 @@ describe('every page', () => {
         seen.add(text);
       }
       expect(page).toContain(`<link rel="canonical" href="${SITE}${route === 'home' ? '' : `${route}/`}" />`);
-      expect(page).not.toContain('<!--page-->');
+      expect(page).not.toMatch(/<!--(page|about)-->/);
     }
   });
 

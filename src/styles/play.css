@@ -4,7 +4,7 @@
   -webkit-user-select: none;
   user-select: none;
 }
-.playing {
+.scene {
   position: relative;
   height: 100%;
 }
@@ -30,7 +30,7 @@
 }
 /* Tablets and large windows. */
 @media (min-width: 700px) and (min-height: 880px) {
-  .playing {
+  .scene {
     display: grid;
     align-items: center;
   }
@@ -600,7 +600,7 @@
   opacity: 1;
   scale: 1;
 }
-.down {
+.arrow {
   width: 24px;
   fill: none;
   stroke: var(--text);

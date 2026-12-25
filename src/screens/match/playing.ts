@@ -32,7 +32,7 @@ export class PlayingView implements View {
     this.bar = new MatchBar(room, onLeave);
     this.board = new BOARDS[round.game](room, round);
     this.countdown = room.elapsed < 0 ? new Countdown(room, onLeave) : null;
-    this.el = h('div', { class: 'playing' },
+    this.el = h('div', { class: 'scene' },
       // Letters aren't words to be translated.
       h('div', { class: 'play', 'data-game': round.game, translate: 'no' }, this.bar.el, ...this.board.parts),
       this.countdown?.el);

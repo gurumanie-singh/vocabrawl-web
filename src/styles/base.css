@@ -176,11 +176,15 @@ noscript {
   display: block;
   padding: 24px;
 }
-/* Only seen when the games haven't opened after a good few seconds. */
+/* Only seen when the games haven't opened after a good few seconds. The words are here and not in the
+   page, or search engines would show them. */
 .slow {
   visibility: hidden;
   padding: 24px;
   animation: slow 1ms 7s forwards;
+}
+.slow::before {
+  content: 'This is taking a while. Try reloading the page, or a newer browser.';
 }
 @keyframes slow {
   to {

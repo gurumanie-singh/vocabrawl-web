@@ -19,7 +19,7 @@ class Rungs {
     this.letters = Array.from({ length: LadderGame.LETTERS }, (_, index) => h('button', { type: 'button', class: 'letter-tile', ...onPress(() => onPick(index)) }));
     this.word = h('div', { class: 'word' }, ...this.letters);
     this.el = h('div', { class: 'rungs' }, this.past, this.word,
-      svg('svg', { class: 'down', viewBox: '0 0 24 24', 'aria-hidden': 'true' }, svg('path', { d: 'M12 4v15m-6-6 6 6 6-6' })),
+      svg('svg', { class: 'arrow', viewBox: '0 0 24 24', 'aria-hidden': 'true' }, svg('path', { d: 'M12 4v15m-6-6 6 6 6-6' })),
       h('div', { class: 'target', role: 'img', 'aria-label': `Get to ${target}` }, ...[...target].map((letter) => h('span', { class: 'slot' }, letter))),
       this.steps);
   }
