@@ -13,7 +13,7 @@ import type { Screen } from './screens/screen.ts';
 import { SetupScreen } from './screens/setup.ts';
 import { YouScreen } from './screens/you.ts';
 import { isChoice, pageTitle, type Route } from './site.ts';
-import { morph } from './ui/motion.ts';
+import { arrive, morph } from './ui/motion.ts';
 import { tintBrowser } from './ui/theme.ts';
 import { loadBank } from './words/load.ts';
 
@@ -53,14 +53,18 @@ function show(next: Screen, scroll = 0): void {
     // Something else may have been opened before this got its turn.
     if (screen !== next) return;
     stage.replaceChildren(next.el);
+    if (last) arrive(next.el);
     scrollTo(0, scroll);
     next.shown?.();
     tint();
     if (last) focus(next.el);
   };
-  if (last) morph(change);
+  if (last && hasFace(last) && hasFace(next)) morph(change);
   else change();
 }
+
+/** A tile that was pressed, the page it opens, and the countdown all have one. */
+const hasFace = ({ el }: Screen): boolean => el.querySelector('.morphing, .banner, .countdown') !== null;
 
 /** A different part of a match is showing. */
 function onView(): void {

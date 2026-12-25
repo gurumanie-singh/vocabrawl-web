@@ -14,7 +14,7 @@ export class MatchBar {
 
   constructor(private readonly room: Room, onLeave: () => void) {
     this.fuse = room.round.game === 'fuse' ? new FuseLine() : null;
-    this.el = h('header', { class: 'match-bar' }, closeButton(onLeave), h('b', { class: 'display' }, TITLE[room.round.game]), this.time, this.fuse?.el ?? h('div', { class: 'time-bar', 'aria-hidden': 'true' }, this.bar));
+    this.el = h('header', { class: 'match-bar' }, closeButton(onLeave), h('h1', { class: 'display' }, TITLE[room.round.game]), this.time, this.fuse?.el ?? h('div', { class: 'time-bar', 'aria-hidden': 'true' }, this.bar));
   }
 
   /** Called for every frame. */

@@ -200,6 +200,9 @@
 .morphing .art-box {
   view-transition-name: art;
 }
+.morphing:is([data-game='brawl'], [data-game='duel']) .art-box {
+  view-transition-name: picture;
+}
 
 /* Tablets and computers: three by three, with Brawl taking two. */
 @media (min-width: 720px) {

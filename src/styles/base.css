@@ -312,24 +312,27 @@ noscript {
 .choices {
   position: relative;
   display: flex;
-  gap: 6px;
+  gap: min(6px, 1.6vw);
 }
 .choices label {
   position: relative;
   flex: 1 1 0;
-  min-width: 42px;
+  min-width: min(42px, 12vw);
   cursor: pointer;
 }
 .choices.compact label {
   flex: none;
 }
+.choices.compact label > span {
+  padding: 0 8px;
+}
 .choices label > span {
   display: grid;
   place-items: center;
   height: 42px;
-  padding: 0 8px;
+  padding: 0 min(8px, 1.2vw);
   border-radius: 13px;
-  font-size: 0.95rem;
+  font-size: min(0.95rem, 4vw);
   font-weight: 700;
   white-space: nowrap;
   transition: color 0.15s;
@@ -352,6 +355,8 @@ noscript {
   border-radius: 13px;
   background: var(--text);
   translate: var(--x, 0) 0;
+}
+.choices .placed {
   transition:
     translate var(--quick-time) var(--quick),
     width var(--quick-time) var(--quick);
@@ -367,22 +372,37 @@ noscript {
   outline-offset: 2px;
 }
 
-/* Moving between pages: a tile grows into the page it opens. */
+/* Moving between pages: a tile grows into the page it opens. The page around it isn't part of that, or
+   it couldn't be used until it was over. */
+:root {
+  view-transition-name: none;
+}
 ::view-transition {
   pointer-events: none;
 }
-::view-transition-old(root),
-::view-transition-new(root) {
-  animation-duration: 0.2s;
-}
-::view-transition-group(face),
-::view-transition-group(name),
-::view-transition-group(art) {
+::view-transition-group(*) {
   animation-duration: 0.42s;
   animation-timing-function: cubic-bezier(0.3, 1, 0.4, 1);
 }
 ::view-transition-old(face),
 ::view-transition-new(face) {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 0 0;
+  overflow: clip;
+}
+/* A small drawing keeps to its corner. */
+::view-transition-old(art),
+::view-transition-new(art) {
+  right: 0;
+  left: auto;
+  width: auto;
+  height: 100%;
+}
+/* Brawl and Duel are drawn over the whole tile. */
+::view-transition-old(picture),
+::view-transition-new(picture) {
   width: 100%;
   height: 100%;
 }

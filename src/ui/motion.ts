@@ -42,9 +42,12 @@ export function replace(old: HTMLElement | undefined, next: HTMLElement, parent:
   move(next, [{ opacity: 0, translate: from }, {}], spring('quick'));
 }
 
+/** Something new appears. */
+export const arrive = (element: Element): void => void move(element, [{ opacity: 0 }, {}], { duration: 200, easing: 'ease-out' });
+
 /**
- * Changes the page, letting parts with the same `view-transition-name` grow into each other where
- * the browser can do that.
+ * Changes the page while its coloured face grows from one place to the other, where the browser can
+ * do that. Only the face is held still meanwhile. Everything else can be used straight away.
  */
 export function morph(change: () => void): void {
   if (!document.startViewTransition || isStill() || document.hidden) return change();

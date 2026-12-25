@@ -1,6 +1,7 @@
 import { isTurnBased } from '../games/game.ts';
 import type { Room } from '../match/room.ts';
 import { h } from '../ui/dom.ts';
+import { arrive } from '../ui/motion.ts';
 import { HandoffView } from './match/handoff.ts';
 import { PlayingView } from './match/playing.ts';
 import { ScoresView } from './match/scores.ts';
@@ -91,7 +92,8 @@ export class MatchScreen implements Screen {
     const stage = `${room.phase} ${room.round.index} ${room.round.seed} ${isTurnBased(room.round.game) ? '' : room.holder}`;
     if (stage === this.stage) return;
     this.stage = stage;
-    this.view?.close?.();
+    const last = this.view as View | undefined;
+    last?.close?.();
     const go = (change: () => void) => () => {
       change();
       this.refresh();
@@ -100,6 +102,7 @@ export class MatchScreen implements Screen {
       : room.phase === 'playing' ? new PlayingView(room, actions.leave)
       : new ScoresView(room, { leave: actions.leave, done: actions.done, next: go(() => room.next()) });
     this.el.replaceChildren(this.view.el);
+    if (last) arrive(this.view.el);
     actions.onView();
   }
 

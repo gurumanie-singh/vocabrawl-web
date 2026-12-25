@@ -52,8 +52,10 @@
   align-items: center;
   padding: 0 2px;
 }
-.match-bar .display {
-  display: none;
+/* On a phone there's only room to say it out loud. */
+.match-bar h1 {
+  position: absolute;
+  clip-path: inset(50%);
 }
 .time {
   justify-self: end;
@@ -209,7 +211,7 @@
   gap: 9px;
   padding: 0 12px 0 10px;
   border-radius: 18px;
-  opacity: 0.55;
+  opacity: 0.66;
   transition:
     opacity 0.2s,
     background 0.2s;
@@ -908,8 +910,9 @@
     top: 24px;
     left: 24px;
   }
-  .match-bar .display {
-    display: block;
+  .match-bar h1 {
+    position: static;
+    clip-path: none;
     padding-left: 6px;
     font-size: 2.1rem;
     line-height: 1.35;

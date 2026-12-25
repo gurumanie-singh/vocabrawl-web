@@ -27,7 +27,10 @@ export function choiceRow<T>({ label, options, title, selected, onPick, isCompac
   const row = h('div', { class: isCompact ? 'choices compact' : 'choices', role: 'radiogroup', 'aria-label': label }, highlight);
   const slide = () => {
     const picked = row.querySelector('label:has(:checked)');
-    if (picked instanceof HTMLElement) setVars(highlight, { '--x': `${picked.offsetLeft}px`, '--w': `${picked.offsetWidth}px` });
+    if (!(picked instanceof HTMLElement) || picked.offsetWidth === 0) return;
+    setVars(highlight, { '--x': `${picked.offsetLeft}px`, '--w': `${picked.offsetWidth}px` });
+    // It starts out in the right place, and only slides after that.
+    if (!highlight.classList.contains('placed')) requestAnimationFrame(() => highlight.classList.add('placed'));
   };
   row.append(...options.map((option) => h('label', {},
     h('input', {
