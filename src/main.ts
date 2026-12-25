@@ -43,7 +43,7 @@ function make(route: Route, from: Route | null): Screen {
 
 function startMatch(room: Room): void {
   router.enterMatch();
-  show(new MatchScreen(room, { leave: () => router.leaveMatch(), done: () => router.goHome(), onView }));
+  show(new MatchScreen(room, { leave: () => router.leaveMatch(), done: () => router.goHome(), onView, onTop: tint }));
 }
 
 function show(next: Screen, scroll = 0): void {

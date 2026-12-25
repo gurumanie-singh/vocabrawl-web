@@ -151,7 +151,7 @@
   overflow: auto;
   overscroll-behavior: contain;
 }
-@media (min-width: 900px) {
+@media (min-width: 900px) and (min-height: 501px) {
   .page {
     padding-top: 88px;
   }

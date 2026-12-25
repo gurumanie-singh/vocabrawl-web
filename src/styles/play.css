@@ -679,6 +679,10 @@
 }
 /* The numbers are for people with a keyboard. */
 @media not ((hover: hover) and (pointer: fine)) {
+  .option,
+  .option.wrong {
+    padding-inline: 12px;
+  }
   .option kbd {
     display: none;
   }
@@ -728,7 +732,8 @@
 /* The game's colour fills the screen while everyone gets ready. */
 .countdown,
 .handoff {
-  position: absolute;
+  /* Not just as tall as its parent: pinned to the screen, so Safari carries the colour on to the edges. */
+  position: fixed;
   inset: 0;
   z-index: 1;
   display: grid;
@@ -741,8 +746,6 @@
   view-transition-name: face;
 }
 .handoff {
-  position: relative;
-  height: 100%;
   --tile-color: var(--on);
   --tile-text: var(--color);
 }
@@ -834,7 +837,7 @@
     max-width: 420px;
   }
 }
-@media (min-width: 900px) {
+@media (min-width: 900px) and (min-height: 501px) {
   .above {
     padding: 24px 40px 0 24px;
   }
@@ -876,6 +879,13 @@
     align-self: end;
   }
   .options-list {
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .option {
+    font-size: clamp(1rem, 2.2vw, 1.4rem);
+  }
+  .countdown .words,
+  .handoff .words {
+    padding-left: 22px;
   }
 }

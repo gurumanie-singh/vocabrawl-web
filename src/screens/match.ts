@@ -26,6 +26,8 @@ export interface MatchActions {
   done: () => void;
   /** A different part of the match is showing. */
   onView: () => void;
+  /** Something else is at the top of the page. */
+  onTop: () => void;
 }
 
 /** A match, from the first countdown to the last scores. */
@@ -99,7 +101,7 @@ export class MatchScreen implements Screen {
       this.refresh();
     };
     this.view = room.phase === 'handoff' ? new HandoffView(room, actions.leave, go(() => room.takeScreen()))
-      : room.phase === 'playing' ? new PlayingView(room, actions.leave)
+      : room.phase === 'playing' ? new PlayingView(room, actions.leave, actions.onTop)
       : new ScoresView(room, { leave: actions.leave, done: actions.done, next: go(() => room.next()) });
     this.el.replaceChildren(this.view.el);
     if (last) arrive(this.view.el);

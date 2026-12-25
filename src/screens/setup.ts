@@ -8,6 +8,7 @@ import { Art } from '../ui/art.ts';
 import { choiceRow, closeButton } from '../ui/controls.ts';
 import { h, setText, svg } from '../ui/dom.ts';
 import { avatar } from '../ui/players.ts';
+import { edge } from '../ui/theme.ts';
 import { legend } from '../ui/tiles.ts';
 import { loadBank } from '../words/load.ts';
 import type { Screen } from './screen.ts';
@@ -33,6 +34,8 @@ export class SetupScreen implements Screen {
   constructor(private readonly choice: Choice, private readonly onClose: () => void, private readonly onStart: (room: Room) => void) {
     this.bots = Math.max(record().bots, fewestBots(choice));
     this.top = h('section', { class: 'banner', 'data-game': choice },
+      // The other two are more than one colour along the top.
+      choice !== 'brawl' && choice !== 'duel' && edge(),
       h('div', { class: 'face' }, h('span', { class: 'art-box' }, new Art(choice).el), h('h1', { class: 'name display', tabindex: -1 }, TITLE[choice])),
       h('p', {}, detail(choice)),
       closeButton(onClose));
@@ -88,7 +91,7 @@ export class SetupScreen implements Screen {
     const list = h('div', { class: 'names' });
     const draw = () => list.replaceChildren(...this.names.map((name, index) => h('label', {}, avatar(index), h('input', {
       type: 'text', value: name, placeholder: `Player ${index + 1}`, 'aria-label': `Name of player ${index + 1}`,
-      maxlength: LONGEST_NAME, autocomplete: 'off', autocapitalize: 'words', spellcheck: false, enterkeyhint: 'done', 'data-1p-ignore': true, 'data-lpignore': true,
+      maxlength: LONGEST_NAME, autocomplete: 'off', autocapitalize: 'words', autocorrect: 'off', spellcheck: 'false', enterkeyhint: 'done', 'data-1p-ignore': true, 'data-lpignore': true,
       oninput: (event: InputEvent) => (this.names[index] = (event.target as HTMLInputElement).value),
       onkeydown: (event: KeyboardEvent) => {
         if (event.key !== 'Enter') return;

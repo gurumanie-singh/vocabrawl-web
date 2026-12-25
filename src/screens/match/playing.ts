@@ -22,22 +22,24 @@ const BOARDS: Record<Game, new (room: Room, round: Round) => Board & { play: { t
 /** The clock, the game, and the countdown that covers them until it's time. */
 export class PlayingView implements View {
   readonly el: HTMLElement;
-  readonly top: Element;
   private readonly bar: MatchBar;
   private readonly board: Board & { play: { tick(): void } };
   private readonly countdown: Countdown | null;
 
-  constructor(room: Room, onLeave: () => void) {
+  constructor(room: Room, onLeave: () => void, onLift: () => void) {
     const { round } = room;
     this.bar = new MatchBar(room, onLeave);
     this.board = new BOARDS[round.game](room, round);
-    this.countdown = room.elapsed < 0 ? new Countdown(room, onLeave) : null;
+    this.countdown = room.elapsed < 0 ? new Countdown(room, onLeave, onLift) : null;
     this.el = h('div', { class: 'scene' },
       // Letters aren't words to be translated.
       h('div', { class: 'play', 'data-game': round.game, translate: 'no' }, this.bar.el, ...this.board.parts),
       this.countdown?.el);
-    this.top = this.countdown?.el ?? this.el;
     this.bar.frame(performance.now());
+  }
+
+  get top(): Element {
+    return this.countdown && !this.countdown.isLifted ? this.countdown.el : this.el;
   }
 
   update(): void {
@@ -67,8 +69,9 @@ class Countdown {
   readonly el: HTMLElement;
   private readonly place = h('div', { class: 'number display', 'aria-hidden': 'true' });
   private shown = 0;
+  isLifted = false;
 
-  constructor(private readonly room: Room, onLeave: () => void) {
+  constructor(private readonly room: Room, onLeave: () => void, private readonly onLift: () => void) {
     const { round, games, isSeries } = room;
     this.el = h('div', { class: 'countdown', 'data-game': round.game },
       h('div', { class: 'above' }, closeButton(onLeave), isSeries && h('b', {}, `Round ${round.index + 1} of ${games.length}`)),
@@ -98,9 +101,10 @@ class Countdown {
 
   /** The board underneath answers from the first moment, even while this leaves. */
   private lift(): void {
-    if (this.el.classList.contains('leaving')) return;
-    this.el.classList.add('leaving');
+    if (this.isLifted) return;
+    this.isLifted = true;
     this.el.inert = true;
+    this.onLift();
     const leaving = this.el.animate(isStill() ? [{}, { opacity: 0 }] : [{}, { translate: '0 -100%' }], { duration: 240, easing: 'ease-in', fill: 'forwards' });
     leaving.finished.then(() => this.el.remove(), () => this.el.remove());
   }

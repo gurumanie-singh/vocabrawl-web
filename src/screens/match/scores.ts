@@ -9,6 +9,7 @@ import { closeButton } from '../../ui/controls.ts';
 import { h } from '../../ui/dom.ts';
 import { isStill } from '../../ui/motion.ts';
 import { avatar } from '../../ui/players.ts';
+import { edge } from '../../ui/theme.ts';
 import { letterTile } from '../../ui/tiles.ts';
 import type { View } from '../match.ts';
 import { confetti } from './confetti.ts';
@@ -23,7 +24,7 @@ export class ScoresView implements View {
     const { leave, done, next } = actions;
     const winners = this.winners();
     const isAlone = room.seats.length === 1;
-    this.top = h('section', { class: 'result' },
+    this.top = h('section', { class: 'result' }, edge(),
       closeButton(room.isLastRound ? done : leave),
       h('div', { class: 'winners', 'aria-hidden': 'true' }, ...winners.slice(0, 3).map((seat) => avatar(seat.mark))),
       h('h1', { class: 'display', tabindex: -1 }, this.headline(winners)),

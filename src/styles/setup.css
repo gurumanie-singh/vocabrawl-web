@@ -277,13 +277,51 @@
     padding-bottom: 0;
   }
 }
+/* A phone on its side. The camera takes a strip from the outer edges. */
 @media (min-width: 640px) and (max-height: 500px) {
+  .setup {
+    grid-template-columns: minmax(0, 0.85fr) minmax(0, 1fr);
+  }
+  .banner .face,
+  .banner p {
+    padding-inline: calc(22px + var(--beside)) 16px;
+  }
+  .banner .name {
+    font-size: clamp(2.8rem, 8vw, 4.4rem);
+  }
+  /* The black line starts further in, clear of the name and the way out. */
+  .banner[data-game='brawl'] .name {
+    font-size: clamp(2.8rem, 7vw, 4rem);
+  }
+  .banner[data-game='brawl'] .art > * {
+    translate: 14px 0;
+  }
   .options {
-    padding-block: 10px;
-    gap: 8px;
+    align-self: stretch;
+    justify-content: flex-start;
+    padding: 10px calc(16px + var(--beside)) 0 20px;
+    gap: 4px;
+    max-width: calc(520px + var(--beside));
+  }
+  .legend {
+    padding-block: 0;
+  }
+  .way > label {
+    min-height: 46px;
+  }
+  .choices label > span {
+    padding: 0 4px;
+  }
+  .go {
+    position: sticky;
+    margin-top: auto;
+    padding: 6px 0 calc(8px + var(--below));
+  }
+  .go::before {
+    top: -8px;
   }
 }
-@media (min-width: 900px) {
+@media (min-width: 900px) and (min-height: 501px) {
   .banner .close {
     top: 24px;
     left: 24px;

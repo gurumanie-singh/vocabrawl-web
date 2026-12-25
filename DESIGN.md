@@ -29,7 +29,7 @@ Tiles have weight: they drop, settle and lock. The springs in `src/styles/base.c
 | Home | Two columns, with Brawl on top | Three by three, with Brawl taking two |
 | Choosing | The game above, the choices below | Side by side |
 | Playing | One column | The same column, bigger on big screens |
-| On its side | The board on the left, everything else on the right | |
+| On its side | The board on the left, everything else on the right. Home is three by three, with names and pictures only | |
 | Scores | The winner above, everyone below | Side by side |
 
 Boards are sized by the space that's left, with container units, so they fit any window without scrolling.
@@ -40,6 +40,8 @@ Boards are sized by the space that's left, with container units, so they fit any
 - **The clock stops while the page is hidden.** Nobody should lose to a phone call.
 - **Bots called Matched follow the player's results** from one match to the next.
 - **Only games against bots, or alone, count as your results.** On a shared screen, nobody knows whose they'd be.
+- **Colour runs to the edge of the glass.** Safari paints behind the clock in the colour of whatever is pinned to the top of the page, so coloured screens are pinned, and pages with a coloured top have a sliver of it (`edge` in `src/ui/theme.ts`).
+- **Nothing sits under the camera or the home bar**, upright or sideways. `--above`, `--below` and `--beside` say how much room those take.
 - **Leaving a match is one step back**, with the X, Escape or the browser's own button.
 - **Every page is a real file**, so links, bookmarks and search engines work without any code.
 - `public/og.png` is the picture people see when the site is shared: the icon's black lines across 1200 by 630, and the name.

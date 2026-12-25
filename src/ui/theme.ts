@@ -1,4 +1,5 @@
 import { load, save } from '../store/storage.ts';
+import { h } from './dom.ts';
 
 /** `auto` follows the device. */
 export const APPEARANCES = ['auto', 'light', 'dark'] as const;
@@ -18,7 +19,10 @@ export function setAppearance(chosen: Appearance): void {
   else document.documentElement.dataset.theme = chosen;
 }
 
-/** Lets the edges of the browser take the colour of whatever is at the top of the page. */
+/** Lets the edges of the browser take the colour of whatever is at the top of the page. Safari wants an `edge` instead. */
 export function tintBrowser(top: Element): void {
   document.querySelector('meta[name="theme-color"]')!.setAttribute('content', getComputedStyle(top).backgroundColor);
 }
+
+/** Since iOS 26, Safari paints behind the clock in the colour of whatever is pinned to the top of the page. */
+export const edge = (): HTMLElement => h('i', { class: 'edge', 'aria-hidden': 'true' });

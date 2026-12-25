@@ -1,7 +1,7 @@
 .home {
   --gap: 12px;
   /* Fills the screen on most phones, and scrolls on small ones. */
-  --tile: clamp(84px, (100svh - 191px) / 5.42, 150px);
+  --tile: clamp(84px, (100svh - 191px - var(--above) - var(--below)) / 5.42, 150px);
   max-width: 560px;
   min-height: 100dvh;
   margin: 0 auto;
@@ -208,11 +208,68 @@
   view-transition-name: picture;
 }
 
-/* Tablets and computers: three by three, with Brawl taking two. */
-@media (min-width: 720px) {
+/* A phone on its side: three by three, with Brawl taking two. Names and pictures only, so it all fits. */
+@media (min-width: 560px) and (max-height: 500px) {
+  .home {
+    --gap: 10px;
+    --tile: clamp(66px, (100svh - 114px - var(--above) - var(--below)) / 3, 150px);
+    max-width: 1240px;
+    padding-inline: max(20px, var(--beside));
+  }
+  .home header {
+    padding: 8px 4px;
+  }
+  .home header > div {
+    display: flex;
+    align-items: baseline;
+    gap: 18px;
+  }
+  .home h1 {
+    font-size: 2.1rem;
+  }
+  .home header p {
+    margin: 0;
+  }
+  .you .avatar {
+    --size: 40px;
+  }
+  .tiles {
+    grid-template: repeat(3, var(--tile)) / repeat(3, minmax(0, 1fr));
+  }
+  .game-tile {
+    border-radius: 20px;
+  }
+  .game-tile:last-child {
+    grid-column: auto;
+  }
+  .game-tile:last-child .rule {
+    display: none;
+  }
+  .game-tile .name,
+  .game-tile:last-child .name {
+    padding-bottom: 11px;
+    font-size: min(1.8rem, var(--tile) * 0.36);
+  }
+  .game-tile[data-game='brawl'] .name {
+    padding-bottom: 2px;
+    font-size: calc(var(--tile) * 0.44);
+  }
+  .game-tile[data-game='brawl'] .rule {
+    padding-bottom: 10px;
+  }
+  .home footer {
+    padding: 4px 4px 0;
+  }
+  .home footer a {
+    padding: 4px 0;
+  }
+}
+
+/* Tablets and computers: the same three by three, with room to say what each game is. */
+@media (min-width: 720px) and (min-height: 501px) {
   .home {
     --gap: 16px;
-    --tile: clamp(132px, (100svh - 212px) / 3, 300px);
+    --tile: clamp(132px, (100svh - 212px - var(--above) - var(--below)) / 3, 300px);
     max-width: 1240px;
     padding-inline: calc(clamp(24px, 4vw, 56px) + var(--beside));
   }

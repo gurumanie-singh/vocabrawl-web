@@ -387,6 +387,17 @@ noscript {
   outline-offset: 2px;
 }
 
+/* See `edge` in src/ui/theme.ts. It leaves the screen together with what it belongs to, if that scrolls. */
+.edge {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: block;
+  height: 6px;
+  margin-bottom: -6px;
+  background: inherit;
+}
+
 /* Moving between pages: a tile grows into the page it opens. The page around it isn't part of that, or
    it couldn't be used until it was over. */
 :root {
