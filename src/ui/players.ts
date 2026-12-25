@@ -43,11 +43,11 @@ export class RaceStrip {
     const isCrack = round.game === 'crack';
     const everyone = round.players.map((id) => room.seat(id));
     // With one screen, only whoever is holding it matters. In Crack, your guesses are the board itself.
-    const shown = style === 'pass' ? [room.seat(room.playerHere)] : isCrack ? everyone.filter((seat) => seat.skill !== null) : everyone;
+    const shown = style === 'pass' ? [room.seat(room.playerHere)] : isCrack ? everyone.filter(({ id }) => id !== room.me) : everyone;
     this.chips = shown.map((seat) => {
       const status = h('span', { class: 'status' });
       const board = isCrack ? new MiniBoard() : null;
-      const el = h('div', { class: 'chip' }, avatar(seat.mark), h('span', { class: 'who' }, h('b', {}, seat.name), status), board?.el);
+      const el = h('div', { class: 'chip' }, avatar(seat.mark), h('span', { class: 'who' }, h('b', {}, room.nameOf(seat.id)), status), board?.el);
       return { seat, el, status, board };
     });
     this.el.append(...this.chips.map(({ el }) => el));
@@ -66,8 +66,10 @@ export class RaceStrip {
     order.forEach((chip, place) => {
       const progress = room.progressOf(chip.seat.id);
       setVars(chip.el, { '--place': place });
+      const { presence } = room.seat(chip.seat.id);
       chip.el.classList.toggle('leading', order.length > 1 && place === 0 && progress.score > 0);
-      setText(chip.status, game === 'crack' ? crackStatus(progress) : number(progress.score));
+      chip.el.classList.toggle('away', presence !== 'here');
+      setText(chip.status, presence === 'gone' ? 'Left' : presence === 'away' ? 'Away' : game === 'crack' ? crackStatus(progress) : number(progress.score));
       chip.board?.update(progress.marks);
     });
   }
@@ -85,7 +87,7 @@ export class TurnStrip {
     this.places = room.round.players.map((id) => {
       const seat = room.seat(id);
       const detail = room.fuse ? lives(room, id) : score(room, id);
-      return { seat, detail, el: h('div', { class: 'place' }, avatar(seat.mark), h('b', {}, seat.name), detail.el) };
+      return { seat, detail, el: h('div', { class: 'place' }, avatar(seat.mark), h('b', {}, room.nameOf(id)), detail.el) };
     });
     this.el.classList.toggle('many', this.places.length > 2);
     this.el.append(...this.places.map(({ el }) => el));
@@ -95,6 +97,7 @@ export class TurnStrip {
   update(): void {
     for (const { seat, el, detail } of this.places) {
       el.classList.toggle('playing', seat.id === this.room.turnGame?.currentPlayer);
+      el.classList.toggle('away', this.room.seat(seat.id).presence !== 'here');
       detail.update();
     }
   }

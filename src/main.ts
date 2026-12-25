@@ -4,11 +4,16 @@ import './styles/home.css';
 import './styles/setup.css';
 import './styles/play.css';
 import './styles/scores.css';
+import './styles/room.css';
 import './styles/pages.css';
 import type { Room } from './match/room.ts';
+import { forgetRoom } from './online/enter.ts';
+import type { OnlineRoom } from './online/room.ts';
 import { Router } from './router.ts';
 import { AboutScreen } from './screens/about.ts';
+import { CodeScreen } from './screens/code.ts';
 import { HomeScreen } from './screens/home.ts';
+import { InvitationScreen } from './screens/invitation.ts';
 import { MatchScreen } from './screens/match.ts';
 import type { Screen } from './screens/screen.ts';
 import { SetupScreen } from './screens/setup.ts';
@@ -35,7 +40,16 @@ function open(route: Route): void {
 }
 
 function make(route: Route, from: Route | null): Screen {
-  if (isChoice(route)) return new SetupScreen(route, () => router.close(), startMatch);
+  const close = () => router.close();
+  if (isChoice(route)) return new SetupScreen(route, { close, start: startMatch, open: enterRoom });
+  if (route === 'room') {
+    const { code } = router;
+    if (code) return new InvitationScreen(code, { close, retype: () => router.leaveCode(), enter: enterRoom, onView });
+    return new CodeScreen(close, (typed) => {
+      router.enterRoom(typed);
+      open('room');
+    });
+  }
   if (route === 'you') return new YouScreen(router, tint);
   if (route === 'about') return new AboutScreen(router);
   return new HomeScreen(router, from);
@@ -44,6 +58,21 @@ function make(route: Route, from: Route | null): Screen {
 function startMatch(room: Room): void {
   router.enterMatch();
   show(new MatchScreen(room, { leave: () => router.leaveMatch(), done: () => router.goHome(), onView, onTop: tint }));
+}
+
+/** A room has an address of its own, so a reload goes back into it. */
+function enterRoom(room: OnlineRoom): void {
+  router.enterRoom(room.code);
+  page = 'room';
+  document.title = pageTitle(page);
+  const leave = (go: () => void) => () => {
+    forgetRoom();
+    go();
+  };
+  show(new MatchScreen(room, {
+    leave: leave(() => router.close()), done: leave(() => router.goHome()), onView, onTop: tint,
+    link: router.link(room.code), again: () => open('room'), retype: () => router.leaveCode(),
+  }));
 }
 
 function show(next: Screen, scroll = 0): void {

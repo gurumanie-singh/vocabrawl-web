@@ -1,22 +1,31 @@
 import { BOT_LEVELS, skillFor } from '../bots/skill.ts';
 import { MAX_PLAYERS } from '../games/game.ts';
-import { cleanName, LONGEST_NAME, people, withBots } from '../match/players.ts';
+import { cleanName, people, withBots } from '../match/players.ts';
 import { brawl, randomSeed, Room, type Style } from '../match/room.ts';
+import { open } from '../online/enter.ts';
+import type { OnlineRoom } from '../online/room.ts';
 import { record, update, withRound } from '../store/record.ts';
-import { type Choice, detail, fewestBots, LEVEL, TITLE } from '../text.ts';
-import { Art } from '../ui/art.ts';
-import { choiceRow, closeButton } from '../ui/controls.ts';
+import { type Choice, detail, fewestBots, LEVEL } from '../text.ts';
+import { banner } from '../ui/banner.ts';
+import { choiceRow, nameField } from '../ui/controls.ts';
 import { h, setText, svg } from '../ui/dom.ts';
 import { avatar } from '../ui/players.ts';
-import { edge } from '../ui/theme.ts';
 import { legend } from '../ui/tiles.ts';
 import { loadBank } from '../words/load.ts';
 import type { Screen } from './screen.ts';
 
 const WAYS: Record<Style, { title: string; hint: string; icon: string }> = {
   solo: { title: 'Bots', hint: 'Any time', icon: 'M12 2.5v4M8 6.5h8a4 4 0 0 1 4 4v5a4 4 0 0 1-4 4H8a4 4 0 0 1-4-4v-5a4 4 0 0 1 4-4ZM9 12.5v1m6-1v1' },
+  online: { title: 'Friends online', hint: 'Send them a link', icon: 'M10 14a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7L12 6m2 4a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7L12 18' },
   pass: { title: 'Pass it around', hint: '2 to 4 people', icon: 'M4 11a8 8 0 0 1 14-4l2 2m0-5v5h-5m5 4a8 8 0 0 1-14 4l-2-2m0 5v-5h5' },
 };
+
+export interface SetupActions {
+  close: () => void;
+  start: (room: Room) => void;
+  /** A room is open, and friends can come in. */
+  open: (room: OnlineRoom) => void;
+}
 
 /** Choosing who to play with. One way is open at a time, and one button starts it. */
 export class SetupScreen implements Screen {
@@ -25,24 +34,21 @@ export class SetupScreen implements Screen {
   private way = record().way;
   private level = record().level;
   private bots: number;
+  private name = record().name;
   private names = [...record().names];
-  private readonly start = h('button', { type: 'button', class: 'button main', onclick: () => void this.play() }, 'Play');
+  private readonly start = h('button', { type: 'button', class: 'button main', onclick: () => void this.go() }, 'Play');
   private readonly problem = h('p', { class: 'problem', role: 'status' });
   private isStarting = false;
   private isClosed = false;
 
-  constructor(private readonly choice: Choice, private readonly onClose: () => void, private readonly onStart: (room: Room) => void) {
+  constructor(private readonly choice: Choice, private readonly actions: SetupActions) {
     this.bots = Math.max(record().bots, fewestBots(choice));
-    this.top = h('section', { class: 'banner', 'data-game': choice },
-      // The other two are more than one colour along the top.
-      choice !== 'brawl' && choice !== 'duel' && edge(),
-      h('div', { class: 'face' }, h('span', { class: 'art-box' }, new Art(choice).el), h('h1', { class: 'name display', tabindex: -1 }, TITLE[choice])),
-      h('p', {}, detail(choice)),
-      closeButton(onClose));
+    this.top = banner(choice, detail(choice), actions.close);
     this.el = h('main', { class: 'setup' }, this.top,
       h('div', { class: 'options' },
         (choice === 'crack' || choice === 'duel') && legend(),
-        h('div', { class: 'ways', role: 'radiogroup', 'aria-label': 'Who’s playing' }, this.wayRow('solo', this.botOptions()), this.wayRow('pass', this.peopleOptions())),
+        h('div', { class: 'ways', role: 'radiogroup', 'aria-label': 'Who’s playing' },
+          this.wayRow('solo', this.botOptions()), this.wayRow('online', this.onlineOptions()), this.wayRow('pass', this.peopleOptions())),
         h('div', { class: 'go' }, this.problem, this.start)));
     this.nameStart();
     // Most of the wait is over by the time anyone has chosen.
@@ -87,21 +93,18 @@ export class SetupScreen implements Screen {
       })));
   }
 
+  private onlineOptions(): HTMLElement {
+    return h('div', {},
+      h('div', { class: 'names' }, h('label', {}, avatar(record().mark), nameField({ value: this.name, label: 'Your name', onInput: (name) => (this.name = name) }))),
+      h('p', {}, `You’ll get a link to send. Up to ${MAX_PLAYERS} can play, each on their own phone or computer.`));
+  }
+
   private peopleOptions(): HTMLElement {
     const list = h('div', { class: 'names' });
-    const draw = () => list.replaceChildren(...this.names.map((name, index) => h('label', {}, avatar(index), h('input', {
-      type: 'text', value: name, placeholder: `Player ${index + 1}`, 'aria-label': `Name of player ${index + 1}`,
-      maxlength: LONGEST_NAME, autocomplete: 'off', autocapitalize: 'words', autocorrect: 'off', spellcheck: 'false', enterkeyhint: 'done', 'data-1p-ignore': true, 'data-lpignore': true,
-      oninput: (event: InputEvent) => (this.names[index] = (event.target as HTMLInputElement).value),
-      onkeydown: (event: KeyboardEvent) => {
-        if (event.key !== 'Enter') return;
-        // On to the next name, and never straight into the game.
-        event.preventDefault();
-        const input = event.target as HTMLInputElement;
-        const next = list.querySelectorAll('input')[index + 1];
-        if (next) next.focus();
-        else input.blur();
-      },
+    const draw = () => list.replaceChildren(...this.names.map((name, index) => h('label', {}, avatar(index), nameField({
+      value: name, label: `Name of player ${index + 1}`, placeholder: `Player ${index + 1}`,
+      onInput: (typed) => (this.names[index] = typed),
+      onEnter: (input) => (list.querySelectorAll('input')[index + 1] ?? { focus: () => input.blur() }).focus(),
     }))));
     draw();
     return h('div', {},
@@ -116,33 +119,24 @@ export class SetupScreen implements Screen {
   }
 
   private nameStart(): void {
-    setText(this.start, this.way === 'solo' && this.bots === 0 ? 'Play alone' : 'Play');
+    setText(this.start, this.way === 'online' ? 'Open a room' : this.way === 'solo' && this.bots === 0 ? 'Play alone' : 'Play');
   }
 
-  private async play(): Promise<void> {
+  private async go(): Promise<void> {
     if (this.isStarting) return;
     this.isStarting = true;
+    const { way } = this;
+    update({ way, level: this.level, bots: this.bots, name: cleanName(this.name, ''), names: this.names.map((name) => cleanName(name, '')) });
     setText(this.problem, '');
     const slow = setTimeout(() => {
-      setText(this.start, 'Getting the words');
+      setText(this.start, way === 'online' ? 'Opening the room' : 'Getting the words');
       this.start.disabled = true;
     }, 150);
     try {
-      const bank = await loadBank();
-      if (this.isClosed) return;
-      const { choice, way, level } = this;
-      update({ way, level, bots: this.bots, names: this.names.map((name) => cleanName(name, '')) });
-      const skill = () => skillFor(level, record().rating);
-      const seats = way === 'solo' ? withBots(record().mark, this.bots, skill()) : people(this.names);
-      this.onStart(new Room({
-        style: way, seats, bank, skill,
-        games: choice === 'brawl' ? brawl(randomSeed()) : [choice],
-        isMix: choice === 'brawl',
-        // Only games against bots, or alone, count as yours.
-        onFinish: (round) => way === 'solo' && update(withRound(record(), round.game, round.standings, seats)),
-      }));
+      if (way === 'online') await this.open();
+      else await this.play(way);
     } catch {
-      setText(this.problem, 'The words didn’t load. Check your connection and try again.');
+      setText(this.problem, `${way === 'online' ? 'The room couldn’t be opened' : 'The words didn’t load'}. Check your connection and try again.`);
     } finally {
       clearTimeout(slow);
       this.isStarting = this.start.disabled = false;
@@ -150,9 +144,31 @@ export class SetupScreen implements Screen {
     }
   }
 
+  private async play(style: 'solo' | 'pass'): Promise<void> {
+    const bank = await loadBank();
+    if (this.isClosed) return;
+    const { choice, level } = this;
+    const skill = () => skillFor(level, record().rating);
+    const seats = style === 'solo' ? withBots(record().mark, this.bots, skill()) : people(this.names);
+    this.actions.start(new Room({
+      style, seats, bank, skill,
+      games: choice === 'brawl' ? brawl(randomSeed()) : [choice],
+      isMix: choice === 'brawl',
+      // On a shared screen, nobody knows whose results they'd be.
+      onFinish: (round) => style === 'solo' && update(withRound(record(), round.game, round.standings, seats[0]!.id, seats)),
+    }).start());
+  }
+
+  private async open(): Promise<void> {
+    const room = await open(this.choice);
+    if (this.isClosed) room.leave();
+    else if (room.ending) throw new Error(room.ending);
+    else this.actions.open(room);
+  }
+
   key(key: string): boolean {
-    if (key === 'Enter') void this.play();
-    else if (key === 'Escape') this.onClose();
+    if (key === 'Enter') void this.go();
+    else if (key === 'Escape') this.actions.close();
     else return false;
     return true;
   }

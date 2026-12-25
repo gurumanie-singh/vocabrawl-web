@@ -34,6 +34,9 @@ export interface Meaning {
   group: string;
 }
 
+/** Stands for exactly these lists, so players can tell whether theirs are the same. `tests/same-as-app.test.ts` works it out. */
+export const FINGERPRINT = 'n6rf24bwvnwz';
+
 export const LISTS = ['dictionary', 'answers', 'scramble', 'ladders', 'grids', 'fuse', 'meanings'] as const;
 export type ListName = (typeof LISTS)[number];
 

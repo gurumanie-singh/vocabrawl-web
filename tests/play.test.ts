@@ -31,7 +31,7 @@ function pass(room: Room, seconds: number): void {
 }
 
 function start(game: Game, bots = 1): Room {
-  const room = new Room({ style: 'solo', seats: withBots(0, bots, 0.1, () => 0.4), games: [game], bank, clock: () => now, makeSeed: () => 77 });
+  const room = new Room({ style: 'solo', seats: withBots(0, bots, 0.1, () => 0.4), games: [game], bank, clock: () => now, makeSeed: () => 77 }).start();
   pass(room, Room.COUNTDOWN + 0.1);
   return room;
 }
@@ -39,7 +39,7 @@ function start(game: Game, bots = 1): Room {
 const type = (play: { type(letter: string): void }, word: string) => [...word].forEach((letter) => play.type(letter));
 
 test('nothing can be played before the countdown is over', () => {
-  const room = new Room({ style: 'solo', seats: withBots(0, 1, 0.1), games: ['crack'], bank, clock: () => now, makeSeed: () => 77 });
+  const room = new Room({ style: 'solo', seats: withBots(0, 1, 0.1), games: ['crack'], bank, clock: () => now, makeSeed: () => 77 }).start();
   const play = new CrackPlay(room, room.round);
   type(play, 'STARE');
   expect(play.typed).toBe('');

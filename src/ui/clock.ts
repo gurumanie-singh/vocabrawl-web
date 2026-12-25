@@ -9,12 +9,13 @@ import { h, setText, setVars, svg } from './dom.ts';
 export class MatchBar {
   readonly el: HTMLElement;
   private readonly time = h('span', { class: 'time', role: 'timer' });
+  private readonly trouble = h('b', { class: 'trouble', role: 'status' });
   private readonly bar = h('i');
   private readonly fuse: FuseLine | null;
 
   constructor(private readonly room: Room, onLeave: () => void) {
     this.fuse = room.round.game === 'fuse' ? new FuseLine() : null;
-    this.el = h('header', { class: 'match-bar' }, closeButton(onLeave), h('h1', { class: 'display' }, TITLE[room.round.game]), this.time, this.fuse?.el ?? h('div', { class: 'time-bar', 'aria-hidden': 'true' }, this.bar));
+    this.el = h('header', { class: 'match-bar' }, closeButton(onLeave), h('h1', { class: 'display' }, TITLE[room.round.game]), this.trouble, this.time, this.fuse?.el ?? h('div', { class: 'time-bar', 'aria-hidden': 'true' }, this.bar));
   }
 
   /** Called for every frame. */
@@ -23,6 +24,7 @@ export class MatchBar {
     const isTurn = isTurnBased(room.round.game);
     const { left, total } = room.clockNow;
     const seconds = Math.ceil(left);
+    setText(this.trouble, room.isConnected ? '' : 'Reconnecting');
     setText(this.time, isTurn ? String(seconds) : clock(seconds));
     this.time.classList.toggle('low', seconds <= (isTurn ? 5 : 10));
     if (this.fuse) return this.fuse.draw(left / total, now);

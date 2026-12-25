@@ -3,10 +3,11 @@ import { GridGame } from '../../games/grid.ts';
 import type { Standing } from '../../games/ranking.ts';
 import type { Seat } from '../../match/players.ts';
 import type { Room } from '../../match/room.ts';
+import { OnlineRoom } from '../../online/room.ts';
 import { record } from '../../store/record.ts';
 import { capitalized, number, result, summary, TITLE } from '../../text.ts';
 import { closeButton } from '../../ui/controls.ts';
-import { h } from '../../ui/dom.ts';
+import { h, setText } from '../../ui/dom.ts';
 import { isStill } from '../../ui/motion.ts';
 import { avatar } from '../../ui/players.ts';
 import { edge } from '../../ui/theme.ts';
@@ -19,11 +20,17 @@ export class ScoresView implements View {
   readonly el: HTMLElement;
   readonly top: Element;
   private readonly shownAt = performance.now();
+  private readonly next: HTMLButtonElement;
+  /** Online, something is said about the others here. */
+  private readonly others = h('p', { class: 'others', role: 'status' });
+  private readonly change: HTMLButtonElement;
 
-  constructor(private readonly room: Room, private readonly actions: { leave: () => void; done: () => void; next: () => void }) {
-    const { leave, done, next } = actions;
+  constructor(private readonly room: Room, private readonly actions: { leave: () => void; done: () => void; next: () => void; change: () => void }) {
+    const { leave, done, next, change } = actions;
     const winners = this.winners();
-    const isAlone = room.seats.length === 1;
+    const isAlone = room.round.standings.length === 1;
+    this.next = h('button', { type: 'button', class: 'button main', onclick: next });
+    this.change = h('button', { type: 'button', class: 'quiet-button', onclick: change }, 'Change game');
     this.top = h('section', { class: 'result' }, edge(),
       closeButton(room.isLastRound ? done : leave),
       h('div', { class: 'winners', 'aria-hidden': 'true' }, ...winners.slice(0, 3).map((seat) => avatar(seat.mark))),
@@ -33,15 +40,30 @@ export class ScoresView implements View {
       h('div', { class: 'details' },
         !isAlone && h('ol', {}, ...this.rows()),
         this.answers(),
-        h('div', { class: 'go' },
-          h('button', { type: 'button', class: 'button main', onclick: next }, room.isLastRound ? 'Play again' : 'Next round'),
+        h('div', { class: 'go' }, this.next, this.others, this.change,
           room.isLastRound && h('button', { type: 'button', class: 'quiet-button', onclick: done }, 'Done'))),
       this.isYours(winners) && !isAlone && !isStill() && confetti());
+    this.update();
+  }
+
+  /** Online, the next round starts when everyone is ready, or by itself after a while. */
+  update(): void {
+    const { room } = this;
+    const online = room instanceof OnlineRoom ? room : null;
+    const waitingFor = online?.waitingFor.filter(({ id }) => id !== online.me) ?? [];
+    this.next.disabled = online?.isReady ?? false;
+    setText(this.next, this.next.disabled ? `Waiting for ${waitingFor.length === 1 ? waitingFor[0]!.name : 'the others'}` : room.isLastRound ? 'Play again' : 'Next round');
+    const seconds = online?.startsIn;
+    setText(this.others, !online ? '' : !online.isConnected ? 'Reconnecting'
+      : typeof seconds === 'number' ? `Starts by itself in ${Math.ceil(seconds)}`
+      : online.present.length < 2 ? 'Everyone else has left' : '');
+    this.others.hidden = this.others.textContent === '';
+    this.change.hidden = !online?.isHost || !room.isLastRound;
   }
 
   key(key: string): boolean {
     // Not straight away: it may have been meant for the game that just ended.
-    if (key !== 'Enter' || performance.now() - this.shownAt < 1000) return false;
+    if (key !== 'Enter' || this.next.disabled || performance.now() - this.shownAt < 1000) return false;
     this.actions.next();
     return true;
   }
@@ -54,14 +76,14 @@ export class ScoresView implements View {
     return room.leaderboard.filter((seat) => seat.points === best!.points && seat.wins === best!.wins);
   }
 
-  /** True when the player of a solo game is among the winners. */
+  /** True when this screen's player is among the winners. */
   private isYours(winners: Seat[]): boolean {
-    return this.room.style === 'solo' && winners.some((seat) => seat.skill === null);
+    return winners.some(({ id }) => id === this.room.me);
   }
 
   private headline(winners: Seat[]): string {
-    const { round, seats } = this.room;
-    if (seats.length === 1) {
+    const { round } = this.room;
+    if (round.standings.length === 1) {
       const { score, steps, isSolved } = round.standings[0]!.progress;
       if (round.game !== 'crack') return `${number(score)} points`;
       return isSolved ? `Got it in ${steps}` : 'Not this time';
@@ -71,9 +93,9 @@ export class ScoresView implements View {
   }
 
   private caption(): string {
-    const { round, seats, games, isSeries, isLastRound } = this.room;
+    const { round, games, isSeries, isLastRound } = this.room;
     const title = TITLE[round.game];
-    if (seats.length === 1) {
+    if (round.standings.length === 1) {
       // Nobody to beat but yourself.
       const { progress } = round.standings[0]!;
       const line = progress.isSolved || round.game !== 'crack' ? summary(round.game, progress) : title;
@@ -88,19 +110,20 @@ export class ScoresView implements View {
   private rows(): HTMLElement[] {
     const { room } = this;
     const { round, leaderboard, isSeries } = room;
-    const row = (seat: Seat, place: number, { progress }: Standing, value: string, gained = 0) =>
-      h('li', { class: room.style === 'solo' && seat.skill === null ? 'yours' : '' },
+    const row = ({ id, mark }: Seat, place: number, standing: Standing | undefined, value: string, gained = 0) =>
+      h('li', { class: id === room.me ? 'yours' : '' },
         h('span', { class: 'rank' }, String(place)),
-        avatar(seat.mark),
-        h('span', { class: 'who' }, h('b', {}, seat.name), h('span', {}, summary(round.game, progress))),
+        avatar(mark),
+        h('span', { class: 'who' }, h('b', {}, room.nameOf(id)),
+          h('span', {}, !standing ? 'Sat this one out' : standing.left ? 'Left early' : summary(round.game, standing.progress))),
         gained > 0 && h('span', { class: 'gained' }, `+${gained}`),
         h('span', { class: 'value' }, value));
-    if (!isSeries) return round.standings.map((standing) => row(room.seat(standing.id), standing.place, standing, result(round.game, standing.progress)));
+    if (!isSeries) return round.standings.map((standing) => row(room.seat(standing.id), standing.place, standing, standing.left ? '' : result(round.game, standing.progress)));
     // In a brawl the order is the running total.
     return leaderboard.map((seat) => {
       const ahead = leaderboard.filter((other) => other.points > seat.points || (other.points === seat.points && other.wins > seat.wins)).length;
-      const standing = round.standings.find(({ id }) => id === seat.id)!;
-      return row(seat, ahead + 1, standing, String(seat.points), standing.points);
+      const standing = round.standings.find(({ id }) => id === seat.id);
+      return row(seat, ahead + 1, standing, String(seat.points), standing?.points);
     });
   }
 

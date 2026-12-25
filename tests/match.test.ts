@@ -14,7 +14,7 @@ function table(options: Partial<RoomOptions> & Pick<RoomOptions, 'games'>, seed 
   const room = new Room({
     style: 'solo', seats: withBots(0, 2, 0.5), bank,
     clock: () => now, makeSeed: () => seeds++, onFinish: (round) => finished.push(round), ...options,
-  });
+  }).start();
   const pass = (seconds: number) => {
     for (let step = 0; step < Math.round(seconds * 10); step++) {
       now += 0.1;
@@ -64,7 +64,7 @@ describe('a race against bots', () => {
     room.report(done(900));
     pass(2);
     expect(room.phase).toBe('scores');
-    expect(room.round.standings).toEqual([{ id: 'you', place: 1, points: 0, progress: done(900) }]);
+    expect(room.round.standings).toEqual([{ id: 'you', place: 1, points: 0, left: false, progress: done(900) }]);
   });
 
   test('a finished result can’t be changed', () => {

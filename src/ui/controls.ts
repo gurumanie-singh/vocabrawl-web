@@ -1,3 +1,4 @@
+import { LONGEST_NAME } from '../match/players.ts';
 import type { Notice } from '../play/race.ts';
 import { h, setVars, svg } from './dom.ts';
 import { move, spring } from './motion.ts';
@@ -6,6 +7,24 @@ import { move, spring } from './motion.ts';
 export const closeButton = (onclick: () => void): HTMLButtonElement =>
   h('button', { type: 'button', class: 'close', 'aria-label': 'Close', onclick },
     svg('svg', { viewBox: '0 0 24 24', 'aria-hidden': 'true' }, svg('path', { d: 'M6 6l12 12M18 6 6 18' })));
+
+/** Somewhere to type a name. Nothing here is a login, whatever the browser thinks. */
+export const nameField = ({ value, label, placeholder = label, onInput, onEnter = (input) => input.blur() }: {
+  value: string; label: string; placeholder?: string; onInput: (name: string) => void; onEnter?: (input: HTMLInputElement) => void;
+}): HTMLInputElement => {
+  const input = h('input', {
+    type: 'text', value, placeholder, 'aria-label': label, maxlength: LONGEST_NAME,
+    autocomplete: 'off', autocapitalize: 'words', autocorrect: 'off', spellcheck: 'false', enterkeyhint: 'done', 'data-1p-ignore': true, 'data-lpignore': true,
+    oninput: () => onInput(input.value),
+    onkeydown: (event: KeyboardEvent) => {
+      if (event.key !== 'Enter') return;
+      // On to whatever is next, and never straight into the game.
+      event.preventDefault();
+      onEnter(input);
+    },
+  });
+  return input;
+};
 
 export interface ChoiceOptions<T> {
   /** What is being chosen, for screen readers. */

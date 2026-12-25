@@ -131,6 +131,13 @@
 .details .go {
   padding: 14px 6px calc(6px + var(--below));
 }
+.others {
+  min-height: 40px;
+  padding-top: 10px;
+  color: var(--quiet);
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
 .confetti {
   position: fixed;
   inset: 0;

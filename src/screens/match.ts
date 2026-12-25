@@ -1,8 +1,14 @@
 import { isTurnBased } from '../games/game.ts';
 import type { Room } from '../match/room.ts';
+import { OnlineRoom } from '../online/room.ts';
+import { record } from '../store/record.ts';
+import { ask } from '../ui/ask.ts';
 import { h } from '../ui/dom.ts';
+import { message } from '../ui/message.ts';
 import { arrive } from '../ui/motion.ts';
+import { endingMessage } from './match/ending.ts';
 import { HandoffView } from './match/handoff.ts';
+import { LobbyView } from './match/lobby.ts';
 import { PlayingView } from './match/playing.ts';
 import { ScoresView } from './match/scores.ts';
 import type { Screen } from './screen.ts';
@@ -30,6 +36,15 @@ export interface MatchActions {
   onTop: () => void;
 }
 
+export interface OnlineActions extends MatchActions {
+  /** What friends open to come in. */
+  link: string;
+  /** Into the same room again. */
+  again: () => void;
+  /** To type in a code. */
+  retype: () => void;
+}
+
 /** A match, from the first countdown to the last scores. */
 export class MatchScreen implements Screen {
   readonly el = h('main', {
@@ -43,7 +58,9 @@ export class MatchScreen implements Screen {
   private frame = 0;
   private wakeLock: WakeLockSentinel | undefined;
 
-  constructor(private readonly room: Room, private readonly actions: MatchActions) {
+  constructor(room: Room, actions: MatchActions);
+  constructor(room: OnlineRoom, actions: OnlineActions);
+  constructor(private readonly room: Room, private readonly actions: MatchActions | OnlineActions) {
     this.refresh();
   }
 
@@ -56,10 +73,10 @@ export class MatchScreen implements Screen {
     this.run();
   }
 
-  /** Stops while the page is hidden. The room notices the gap and picks up where it left off. */
+  /** Stops while the page is hidden. The room notices the gap and picks up where it left off. Online, the others go on. */
   private readonly onVisibility = (): void => {
-    if (document.hidden) this.rest();
-    else this.run();
+    if (!document.hidden) this.run();
+    else if (this.room.style !== 'online') this.rest();
   };
 
   private run(): void {
@@ -90,28 +107,54 @@ export class MatchScreen implements Screen {
 
   /** Changes to the part of the match that should be showing. */
   private refresh(): void {
-    const { room, actions } = this;
-    const stage = `${room.phase} ${room.round.index} ${room.round.seed} ${isTurnBased(room.round.game) ? '' : room.holder}`;
+    const { room } = this;
+    const ending = room instanceof OnlineRoom ? room.ending : null;
+    const stage = `${ending} ${room.phase} ${room.round.index} ${room.round.id} ${room.isPlaying} ${isTurnBased(room.round.game) ? '' : room.holder}`;
     if (stage === this.stage) return;
     this.stage = stage;
     const last = this.view as View | undefined;
     last?.close?.();
+    this.view = this.make();
+    this.el.replaceChildren(this.view.el);
+    if (last) arrive(this.view.el);
+    this.actions.onView();
+  }
+
+  private make(): View {
+    const { room, actions } = this;
     const go = (change: () => void) => () => {
       change();
       this.refresh();
+      this.view.update?.();
     };
-    this.view = room.phase === 'handoff' ? new HandoffView(room, actions.leave, go(() => room.takeScreen()))
-      : room.phase === 'playing' ? new PlayingView(room, actions.leave, actions.onTop)
-      : new ScoresView(room, { leave: actions.leave, done: actions.done, next: go(() => room.next()) });
-    this.el.replaceChildren(this.view.el);
-    if (last) arrive(this.view.el);
-    actions.onView();
+    if (room instanceof OnlineRoom) {
+      const online = actions as OnlineActions;
+      if (room.ending) return still(endingMessage(room.ending, online));
+      if (room.phase === 'gathering') return new LobbyView(room, online.link, { leave: actions.leave, start: go(() => room.start()), onTop: actions.onTop });
+      if (room.phase === 'playing' && !room.isPlaying) {
+        return still(message({
+          mark: record().mark, title: 'Next round soon', text: 'They’re in the middle of one. You’ll join in when it finishes.', isBusy: true, onClose: actions.leave,
+        }));
+      }
+    }
+    if (room.phase === 'handoff') return new HandoffView(room, actions.leave, go(() => room.takeScreen()));
+    if (room.phase === 'playing') return new PlayingView(room, this.leave, actions.onTop);
+    return new ScoresView(room, {
+      leave: actions.leave, done: actions.done, next: go(() => room.next()), change: go(() => (room as OnlineRoom).backToLobby()),
+    });
   }
+
+  /** Asks first when others are in the middle of playing. */
+  private readonly leave = (): void => {
+    const { room, actions } = this;
+    if (!(room instanceof OnlineRoom) || room.phase !== 'playing' || room.present.length < 2) return actions.leave();
+    ask({ title: 'Leave this match?', text: 'The others will carry on without you.', yes: 'Leave', no: 'Keep playing', onYes: actions.leave });
+  };
 
   key(key: string): boolean {
     if (this.view.key?.(key)) return true;
     if (key !== 'Escape') return false;
-    this.actions.leave();
+    this.leave();
     return true;
   }
 
@@ -119,5 +162,9 @@ export class MatchScreen implements Screen {
     document.removeEventListener('visibilitychange', this.onVisibility);
     this.rest();
     this.view.close?.();
+    if (this.room instanceof OnlineRoom) this.room.leave();
   }
 }
+
+/** Something that doesn't change while it's showing. */
+const still = (el: HTMLElement): View => ({ el, top: el });

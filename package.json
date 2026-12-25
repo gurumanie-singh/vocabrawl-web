@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "Vocabrawl in the browser: seven quick word games against bots or friends on the same screen.",
+  "description": "Vocabrawl in the browser: seven quick word games with friends online, on one screen, or against bots.",
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",

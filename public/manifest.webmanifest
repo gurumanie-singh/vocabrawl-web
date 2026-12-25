@@ -1,7 +1,7 @@
 {
   "name": "Vocabrawl",
   "short_name": "Vocabrawl",
-  "description": "Quick word games against bots or friends.",
+  "description": "Quick word games with friends or bots.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

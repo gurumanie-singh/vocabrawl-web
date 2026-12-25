@@ -4,10 +4,11 @@ import type { WordBook } from '../words/book.ts';
 /** One entry in a turn-based game's history. */
 export interface TurnMove {
   /**
-   * `word`: the player whose turn it was played one. `timeout`: they ran out of time. `stop`: nobody
-   * at the table is still playing, so the game ends here.
+   * `word`: the player whose turn it was played one. `timeout`: they ran out of time. `left`: they
+   * left the match, on or off their turn. `stop`: nobody at the table is still playing, so the game
+   * ends here.
    */
-  kind: 'word' | 'timeout' | 'stop';
+  kind: 'word' | 'timeout' | 'left' | 'stop';
   player: string;
   word?: string;
   /** Seconds since the start. */

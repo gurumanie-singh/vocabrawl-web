@@ -8,16 +8,21 @@ export interface Standing {
   progress: Progress;
   /** Match points earned for this place. */
   points: number;
+  /** They dropped out before the end. */
+  left: boolean;
 }
 
-/** Everyone's result, best first. The highest score wins, and equal scores tie. */
-export function standings(players: readonly string[], results: ReadonlyMap<string, Progress>): Standing[] {
+/** Everyone's result, best first. The highest score wins, and equal scores tie. Anyone who left comes last. */
+export function standings(players: readonly string[], results: ReadonlyMap<string, Progress>, left: ReadonlySet<string> = new Set()): Standing[] {
   const sorted = players
-    .map((id) => ({ id, progress: results.get(id) ?? progress() }))
-    .sort((a, b) => b.progress.score - a.progress.score || (a.id < b.id ? -1 : 1));
-  return sorted.map((entry) => {
-    const place = 1 + sorted.filter((other) => other.progress.score > entry.progress.score).length;
-    return { ...entry, place, points: pointsFor(place, players.length) };
+    .map((id) => {
+      const mine = results.get(id) ?? progress();
+      return { id, progress: mine, left: left.has(id), rank: left.has(id) ? -1 : mine.score };
+    })
+    .sort((a, b) => b.rank - a.rank || (a.id < b.id ? -1 : 1));
+  return sorted.map(({ rank, ...entry }) => {
+    const place = 1 + sorted.filter((other) => other.rank > rank).length;
+    return { ...entry, place, points: entry.left ? 0 : pointsFor(place, players.length) };
   });
 }
 

@@ -101,6 +101,7 @@
 
 .ways {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 4px;
 }
 .way {
@@ -124,6 +125,7 @@
 }
 .way > label b {
   font-size: 1.2rem;
+  white-space: nowrap;
 }
 .way > label svg {
   flex: none;
@@ -135,7 +137,11 @@
   stroke-linejoin: round;
 }
 .hint {
+  min-width: 0;
   margin-left: auto;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   color: var(--quiet);
   font-size: 0.85rem;
   transition: opacity 0.2s;

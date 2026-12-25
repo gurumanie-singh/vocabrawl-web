@@ -38,6 +38,20 @@
 .identity p {
   color: var(--quiet);
 }
+/* Looks like a heading until it's touched. */
+.identity input {
+  width: 100%;
+  border: 0;
+  border-radius: 10px;
+  background: none;
+  font-size: clamp(2.2rem, 10vw, 3rem);
+  line-height: 1.15;
+  text-overflow: ellipsis;
+}
+.identity input::placeholder {
+  color: var(--quiet);
+  opacity: 1;
+}
 .portrait .avatar {
   --size: 92px;
   rotate: -8deg;

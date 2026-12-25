@@ -15,6 +15,7 @@ import { fingerprint, SeededRandom } from '../src/games/random.ts';
 import { ScrambleGame } from '../src/games/scramble.ts';
 import type { TurnGame } from '../src/games/turns.ts';
 import { brawl } from '../src/match/room.ts';
+import { FINGERPRINT, type ListName, LISTS } from '../src/words/bank.ts';
 import { bank } from './bank.ts';
 
 const app = JSON.parse(readFileSync(new URL('app.json', import.meta.url), 'utf8'));
@@ -22,6 +23,15 @@ const hex = ([high, low]: [number, number]) => ((BigInt(high) << 32n) | BigInt(l
 
 test('fingerprints', () => {
   for (const [text, expected] of Object.entries(app.fingerprints)) expect(hex(fingerprint(text))).toBe(expected);
+});
+
+test('the word lists are the ones that players compare', () => {
+  // As in the app's `WordBank` and `WordBook`.
+  const bytes = (name: ListName) => readFileSync(new URL(`../src/words/${name}.txt`, import.meta.url));
+  const hash = (data: Uint8Array) => data.reduce((sum, byte) => BigInt.asUintN(64, (sum ^ BigInt(byte)) * 0x100000001b3n), 0xcbf29ce484222325n);
+  const mixed = LISTS.filter((name) => name !== 'dictionary').reduce((sum, name) => BigInt.asUintN(64, sum * 31n) ^ hash(bytes(name)), 0n);
+  const dictionary = bytes('dictionary');
+  expect((mixed ^ hash(dictionary.filter((_, index) => index % 61 === 0)) ^ BigInt(dictionary.length)).toString(36)).toBe(FINGERPRINT);
 });
 
 test('tile colours', () => {

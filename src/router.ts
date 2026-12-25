@@ -1,37 +1,57 @@
+import { findCode } from './online/code.ts';
 import { type Route, ROUTES } from './site.ts';
 
 /**
  * Keeps the address and the page in step, so links, bookmarks and the Back button all work.
  *
- * Every page has an address of its own, such as `/crack/`. Where the site is only one file, as in a
- * preview, the page is named after a `#` instead.
+ * Every page has an address of its own, such as `/crack/`. A room's code comes after a `#`, which
+ * browsers keep to themselves, so nobody else gets to see it.
  */
 export class Router {
   private readonly root: string;
-  private readonly isOneFile: boolean;
 
   /** `show` draws a page. It's also called when Back is pressed during a match, which leaves it. */
   constructor(private readonly show: (route: Route) => void) {
-    const { root = './', pages } = document.documentElement.dataset;
+    const { root = './' } = document.documentElement.dataset;
     this.root = import.meta.env.DEV ? '/' : new URL(root, location.href).pathname;
-    this.isOneFile = pages === 'one';
     addEventListener('popstate', () => this.show(this.current));
   }
 
   get current(): Route {
-    const name = this.isOneFile ? location.hash.slice(1) : location.pathname.slice(this.root.length).replace(/\/.*$/, '');
+    const name = location.pathname.slice(this.root.length).replace(/\/.*$/, '');
     return ROUTES.find((route) => route === name) ?? 'home';
   }
 
+  /** The code of the room in the address, if there is one. */
+  get code(): string | null {
+    return this.current === 'room' ? findCode(location.hash) : null;
+  }
+
   address(route: Route): string {
-    if (this.isOneFile) return `#${route}`;
     return route === 'home' ? this.root : `${this.root}${route}/`;
+  }
+
+  /** What friends open to get into a room. */
+  link(code: string): string {
+    return new URL(`${this.address('room')}#${code}`, location.href).href;
   }
 
   /** Opens a page on top of this one. */
   open(route: Route): void {
     history.pushState({ below: this.current }, '', this.address(route));
     this.show(route);
+  }
+
+  /** Puts a room in the address: on top of this page, or in place of it when it's the one for typing codes. */
+  enterRoom(code: string): void {
+    if (this.current === 'room') history.replaceState(history.state, '', this.link(code));
+    else history.pushState({ below: this.current }, '', this.link(code));
+  }
+
+  /** Takes a wrong code out of the address again. */
+  leaveCode(): void {
+    history.replaceState(history.state, '', this.address('room'));
+    this.show('room');
   }
 
   /** Back to the page this one was opened from, or home when it was opened from somewhere else. */

@@ -91,6 +91,11 @@ export class Keyboard {
     else this.actions.letter(name);
   }
 
+  /** Fades the letters that can't be used. */
+  dim(isUseless: (letter: string) => boolean): void {
+    for (const [name, key] of this.keys) key.classList.toggle('useless', name.length === 1 && isUseless(name));
+  }
+
   /** Shows a key going down when it's typed on a real keyboard. */
   flash(name: string): void {
     const key = this.keys.get(name);

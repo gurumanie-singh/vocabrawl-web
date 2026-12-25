@@ -13,19 +13,22 @@ export const CONTACT = 'support@forfriendsake.com';
 export const APP_STORE_ID = '';
 export const APP_STORE_LINK = APP_STORE_ID && `https://apps.apple.com/app/id${APP_STORE_ID}`;
 
-export type Route = 'home' | Choice | 'you' | 'about';
-export const ROUTES: readonly Route[] = ['home', ...CHOICES, 'you', 'about'];
+export type Route = 'home' | Choice | 'room' | 'you' | 'about';
+export const ROUTES: readonly Route[] = ['home', ...CHOICES, 'room', 'you', 'about'];
+/** Pages that mean nothing to a search engine. */
+export const PRIVATE: readonly Route[] = ['room', 'you'];
 
 export const isChoice = (route: Route): route is Choice => (CHOICES as readonly Route[]).includes(route);
 
 /** What the browser's tab and search engines call a page. */
 export function pageTitle(route: Route): string {
   if (route === 'home') return 'Vocabrawl: quick word games';
-  return `${isChoice(route) ? TITLE[route] : route === 'you' ? 'Your results' : 'About'} | Vocabrawl`;
+  return `${isChoice(route) ? TITLE[route] : { room: 'Join the game', you: 'Your results', about: 'About' }[route]} | Vocabrawl`;
 }
 
 export function pageDescription(route: Route): string {
-  if (route === 'home') return 'Seven quick word games to play against bots, or with friends on the same screen. Free, with no account.';
+  if (route === 'home') return 'Seven quick word games to play with friends online, or against bots. Free, with no account.';
+  if (route === 'room') return 'A friend has a room open and is waiting for you. Quick word games in your browser, with no account.';
   if (route === 'you') return 'How you’re doing in each game.';
   if (route === 'about') return 'What Vocabrawl is, what it remembers, and who to thank for the words.';
   return `${detail(route)} Play it in your browser.`;

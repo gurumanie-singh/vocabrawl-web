@@ -92,6 +92,10 @@ export class FuseGame implements TurnGame {
     if (this.isOver) return;
     if (move.kind === 'stop') {
       this.isOver = true;
+    } else if (move.kind === 'left') {
+      const wasTheirTurn = this.currentPlayer === move.player;
+      if (this.livesOf(move.player) > 0) this.loseLives(move.player, this.livesOf(move.player));
+      if (wasTheirTurn && !this.isOver) this.passTurn(move.time + FuseGame.PAUSE_AFTER_WORD);
     } else if (move.player !== this.currentPlayer) {
       return;
     } else if (move.kind === 'word') {
@@ -102,13 +106,16 @@ export class FuseGame implements TurnGame {
       this.passTurn(move.time + FuseGame.PAUSE_AFTER_WORD);
     } else {
       this.history.push({ player: move.player, letters: this.letters, word: null });
-      this.lives.set(move.player, this.livesOf(move.player) - 1);
-      if (this.livesOf(move.player) <= 0) {
-        this.out.push(move.player);
-        this.isOver = this.order.filter((player) => this.livesOf(player) > 0).length < 2;
-      }
+      this.loseLives(move.player, 1);
       if (!this.isOver) this.passTurn(move.time + FuseGame.PAUSE_AFTER_BANG);
     }
+  }
+
+  private loseLives(player: string, count: number): void {
+    this.lives.set(player, this.livesOf(player) - count);
+    if (this.livesOf(player) > 0) return;
+    this.out.push(player);
+    this.isOver = this.order.filter((other) => this.livesOf(other) > 0).length < 2;
   }
 
   private passTurn(startingAt: number): void {

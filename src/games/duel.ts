@@ -33,10 +33,13 @@ export class DuelGame implements TurnGame {
   roundIndex = 0;
   turnStartsAt = 0;
   isOver: boolean;
+  /** Everyone who hasn't left. */
+  private readonly active: Set<string>;
   private turn = 0;
   private timeoutsInARow = 0;
 
   constructor(readonly order: readonly string[], answers: readonly string[]) {
+    this.active = new Set(order);
     this.rounds = answers.map((answer) => ({ answer, guesses: [], solver: null }));
     for (const player of order) this.scores.set(player, 0);
     this.isOver = order.length < 2 || answers.length === 0;
@@ -65,9 +68,12 @@ export class DuelGame implements TurnGame {
     return isPausing ? this.rounds[this.roundIndex - 1]! : null;
   }
 
-  /** Each word is opened by the next player along. */
+  /** Each word is opened by the next player along, skipping anyone who has left. */
   get currentPlayer(): string | null {
-    return this.isOver ? null : this.order[(this.roundIndex + this.turn) % this.order.length]!;
+    if (this.isOver) return null;
+    const { order, active } = this;
+    const first = this.roundIndex + this.turn;
+    return order.map((_, step) => order[(first + step) % order.length]!).find((player) => active.has(player)) ?? null;
   }
 
   rejection(word: string, player: string, book: WordBook): TurnRejection | null {
@@ -81,14 +87,18 @@ export class DuelGame implements TurnGame {
     if (this.isOver) return;
     if (move.kind === 'stop') {
       this.isOver = true;
+    } else if (move.kind === 'left') {
+      if (this.currentPlayer === move.player) this.passTurn(move.player, move.time);
+      this.active.delete(move.player);
+      this.isOver = this.active.size < 2;
     } else if (move.player !== this.currentPlayer) {
       return;
     } else if (move.kind === 'word') {
       if (move.word?.length === WORD_LENGTH) this.play(move.word, move.player, move.time);
     } else {
       this.timeoutsInARow += 1;
-      if (this.timeoutsInARow >= this.order.length * 2) this.endRound(null, move.time);
-      else this.passTurn(move.time);
+      if (this.timeoutsInARow >= this.active.size * 2) this.endRound(null, move.time);
+      else this.passTurn(move.player, move.time);
     }
   }
 
@@ -100,11 +110,16 @@ export class DuelGame implements TurnGame {
     this.timeoutsInARow = 0;
     if (isAllExact(marks)) this.endRound(player, time);
     else if (this.round.guesses.length >= MAX_GUESSES) this.endRound(null, time);
-    else this.passTurn(time);
+    else this.passTurn(player, time);
   }
 
-  private passTurn(time: number): void {
-    this.turn = (this.turn + 1) % this.order.length;
+  /** On to whoever is next in order and still playing. */
+  private passTurn(from: string, time: number): void {
+    const { order, active } = this;
+    let next = order.indexOf(from);
+    do next = (next + 1) % order.length;
+    while (!active.has(order[next]!));
+    this.turn = (next - (this.roundIndex % order.length) + order.length) % order.length;
     this.turnStartsAt = time;
   }
 
@@ -143,7 +158,7 @@ export class DuelGame implements TurnGame {
 
   progress(player: string): Progress {
     const steps = this.rounds.filter((round) => round.solver === player).length;
-    return progress({ score: this.scores.get(player) ?? 0, steps, isSolved: steps > 0, isFinished: this.isOver });
+    return progress({ score: this.scores.get(player) ?? 0, steps, isSolved: steps > 0, isFinished: this.isOver || !this.active.has(player) });
   }
 }
 

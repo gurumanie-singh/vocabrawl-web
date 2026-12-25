@@ -1,7 +1,8 @@
 // The words of the game, in one place. They match the iPhone app's.
 
 import type { BotLevel } from './bots/skill.ts';
-import { type Game, GAMES, isTurnBased, type Progress } from './games/game.ts';
+import { type Game, GAMES, isTurnBased, MAX_PLAYERS, type Progress } from './games/game.ts';
+import type { Ending } from './online/room.ts';
 
 /** What the player picked on the home page: one game, or three at random. */
 export type Choice = Game | 'brawl';
@@ -47,6 +48,18 @@ export const LEVEL: Record<BotLevel, { title: string; detail: string }> = {
   normal: { title: 'Normal', detail: 'Steady players.' },
   hard: { title: 'Hard', detail: 'Fast and sharp.' },
 };
+
+/** Why someone isn't in an online room, and what to do about it. */
+export const ENDING: Record<Ending, { title: string; text: string }> = {
+  roomFull: { title: 'That room is full', text: `Rooms hold ${MAX_PLAYERS} players.` },
+  differentVersion: { title: 'Different versions', text: 'One of you has an older copy of the game. Reload the page to get the newest.' },
+  noSuchRoom: { title: 'No room there', text: 'Check the code, or ask for a new link. Rooms close after a day.' },
+  connectionLost: { title: 'No connection', text: 'Check your Wi-Fi or signal and try again.' },
+  openElsewhere: { title: 'Open in another tab', text: 'You’re in this room there. You can carry on here instead.' },
+};
+
+/** Ann, Ben and Cy. */
+export const listed = (names: readonly string[]): string => (names.length < 2 ? names.join() : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`);
 
 export const number = (value: number): string => value.toLocaleString('en-US');
 

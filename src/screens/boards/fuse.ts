@@ -28,7 +28,8 @@ export class FuseBoard extends GameBoard<TurnPlay> {
 
   protected draw(): void {
     const game = this.room.fuse!;
-    const { typed, refusals } = this.play;
+    const { refusals } = this.play;
+    const typed = this.room.sentWord || this.play.typed;
     if (this.letters.textContent !== game.letters) {
       const isFirst = this.letters.textContent === '';
       this.letters.textContent = game.letters;
@@ -38,7 +39,7 @@ export class FuseBoard extends GameBoard<TurnPlay> {
     this.write(typed, game.letters);
 
     const turn = game.history.at(-1);
-    const name = turn && this.room.seat(turn.player).name;
+    const name = turn && this.room.nameOf(turn.player);
     setText(this.last, !turn ? '' : turn.word ? `${name} played ${turn.word}` : `${name} ran out of time on ${turn.letters}`);
 
     const bangs = game.history.filter((past) => past.word === null).length;

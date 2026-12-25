@@ -1,3 +1,4 @@
+import { CODE_LENGTH } from '../online/code.ts';
 import type { Router } from '../router.ts';
 import { APP_STORE_LINK, type Route } from '../site.ts';
 import { record } from '../store/record.ts';
@@ -19,9 +20,9 @@ export class HomeScreen implements Screen {
   constructor(private readonly router: Router, from: Route | null) {
     this.el = this.top = h('main', { class: from ? 'home' : 'home landing' },
       h('header', {},
-        h('div', {}, h('h1', { class: 'display' }, 'Vocabrawl'), h('p', {}, 'Quick word games against bots or friends')),
+        h('div', {}, h('h1', { class: 'display' }, 'Vocabrawl'), h('p', {}, 'Quick word games with friends or bots')),
         h('a', { class: 'you', href: router.address('you'), 'aria-label': 'Your results and settings', onclick: this.opens('you') }, avatar(record().mark))),
-      h('nav', { class: 'tiles', 'aria-label': 'Games' }, ...CHOICES.map((choice, order) => this.tile(choice, order, choice === from))),
+      h('nav', { class: 'tiles', 'aria-label': 'Games' }, ...CHOICES.map((choice, order) => this.tile(choice, order, choice === from)), this.joinTile()),
       h('footer', {},
         h('a', { href: router.address('about'), onclick: this.opens('about') }, 'About'),
         APP_STORE_LINK && h('a', { href: APP_STORE_LINK }, 'Get the iPhone app')));
@@ -42,6 +43,15 @@ export class HomeScreen implements Screen {
       },
     }, h('span', { class: 'art-box' }, art.el), h('span', { class: 'name display' }, TITLE[choice]), h('span', { class: 'rule' }, RULE[choice]));
     setVars(tile, { '--order': order });
+    return tile;
+  }
+
+  /** The way into a friend's room. Not a game, so it isn't a solid tile. */
+  private joinTile(): HTMLElement {
+    const tile = h('a', { class: 'join-tile', href: this.router.address('room'), onclick: this.opens('room') },
+      h('span', { class: 'places', 'aria-hidden': 'true' }, ...Array.from({ length: CODE_LENGTH }, () => h('i'))),
+      h('span', { class: 'name display' }, 'Join a room'), h('span', { class: 'rule' }, 'Type the code from a friend’s screen'));
+    setVars(tile, { '--order': CHOICES.length });
     return tile;
   }
 

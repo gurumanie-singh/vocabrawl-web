@@ -1,6 +1,6 @@
 .home {
   --gap: 12px;
-  /* Fills the screen on most phones, and scrolls on small ones. */
+  /* Fills the screen on most phones, and scrolls on small ones. The tiles are the app's. */
   --tile: clamp(84px, (100svh - 191px - var(--above) - var(--below)) / 5.42, 150px);
   max-width: 560px;
   min-height: 100dvh;
@@ -37,6 +37,7 @@
 }
 
 .tiles {
+  container-type: inline-size;
   display: grid;
   gap: var(--gap);
   grid-template: calc(var(--tile) * 1.42) repeat(4, var(--tile)) / 1fr 1fr;
@@ -56,11 +57,12 @@
   user-select: none;
   -webkit-touch-callout: none;
 }
-/* Brawl on top, and the seventh game across the last row. */
-.game-tile:is(:first-child, :last-child) {
+/* Brawl on top. */
+.game-tile:first-child {
   grid-column: span 2;
 }
-.game-tile .name {
+.game-tile .name,
+.join-tile .name {
   position: relative;
   padding-bottom: 12px;
   /* Names take the same share of a tile on every phone. */
@@ -84,13 +86,58 @@
   padding-bottom: 4px;
   font-size: calc(var(--tile) * 0.43);
 }
-/* The wide ones have room to say what they are. */
-.game-tile:is(:first-child, :last-child) .rule {
+/* The wide one has room to say what it is. */
+.game-tile:first-child .rule {
   display: block;
   font-size: min(0.85rem, 3.5vw);
 }
-.game-tile:last-child .name {
-  padding-bottom: 3px;
+
+/* The way into a friend's room. */
+.join-tile {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  min-width: 0;
+  padding: 0 13px 2px;
+  border: 2px dashed color-mix(in srgb, var(--text) 32%, transparent);
+  border-radius: 24px;
+  text-decoration: none;
+  transition: scale 0.12s;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+.join-tile:active {
+  scale: 0.97;
+}
+.join-tile .name {
+  /* A few more letters than the games have. */
+  font-size: clamp(1.15rem, 6.2vw, 1.7rem);
+  white-space: nowrap;
+}
+.join-tile .rule {
+  display: none;
+  color: var(--quiet);
+  font-size: 0.98rem;
+  font-weight: 700;
+  line-height: 1.25;
+  text-wrap: balance;
+}
+.places {
+  display: flex;
+  gap: 5px;
+  margin-bottom: auto;
+  padding-top: calc(var(--tile) * 0.16);
+}
+.places i {
+  width: calc(var(--tile) * 0.14);
+  aspect-ratio: 0.84;
+  border-radius: 28%;
+  background: color-mix(in srgb, var(--text) 24%, transparent);
+}
+.places i:nth-child(4) {
+  margin-left: 4px;
 }
 
 /* The drawings. Two of them are the whole face of the tile. */
@@ -179,11 +226,11 @@
 }
 
 /* The tiles drop into place on a first visit. */
-.landing .game-tile {
+.landing .tiles > * {
   animation: land var(--settle-time) var(--settle) backwards;
   animation-delay: calc(var(--order) * 45ms + 60ms);
 }
-.landing .game-tile:nth-child(odd) {
+.landing .tiles > :nth-child(odd) {
   --lean: -4deg;
 }
 @keyframes land {
@@ -208,7 +255,7 @@
   view-transition-name: picture;
 }
 
-/* A phone on its side: three by three, with Brawl taking two. Names and pictures only, so it all fits. */
+/* A phone on its side: four by three, with Brawl taking four. Names and pictures only, so it all fits. */
 @media (min-width: 560px) and (max-height: 500px) {
   .home {
     --gap: 10px;
@@ -234,28 +281,32 @@
     --size: 40px;
   }
   .tiles {
-    grid-template: repeat(3, var(--tile)) / repeat(3, minmax(0, 1fr));
+    grid-template: repeat(3, var(--tile)) / repeat(4, minmax(0, 1fr));
   }
-  .game-tile {
+  .game-tile:first-child {
+    grid-area: span 2 / span 2;
+  }
+  .game-tile,
+  .join-tile {
     border-radius: 20px;
   }
-  .game-tile:last-child {
-    grid-column: auto;
-  }
-  .game-tile:last-child .rule {
-    display: none;
-  }
   .game-tile .name,
-  .game-tile:last-child .name {
+  .join-tile .name {
     padding-bottom: 11px;
-    font-size: min(1.8rem, var(--tile) * 0.36);
+    font-size: min(1.8rem, var(--tile) * 0.33, 3.4vw);
   }
+  .join-tile .name {
+    padding-bottom: 9px;
+    font-size: min(1.6rem, var(--tile) * 0.3, 2.9vw);
+  }
+  /* Stays clear of the black line. */
   .game-tile[data-game='brawl'] .name {
-    padding-bottom: 2px;
-    font-size: calc(var(--tile) * 0.44);
+    padding-bottom: 4px;
+    font-size: min(7.8cqw, var(--tile) * 0.6);
   }
   .game-tile[data-game='brawl'] .rule {
-    padding-bottom: 10px;
+    padding-bottom: 12px;
+    font-size: clamp(0.8rem, 1.95cqw, 1rem);
   }
   .home footer {
     padding: 4px 4px 0;
@@ -265,7 +316,7 @@
   }
 }
 
-/* Tablets and computers: the same three by three, with room to say what each game is. */
+/* Tablets and computers: the same four by three, with room to say what each game is. */
 @media (min-width: 720px) and (min-height: 501px) {
   .home {
     --gap: 16px;
@@ -292,37 +343,49 @@
     --size: 54px;
   }
   .tiles {
-    grid-template: repeat(3, var(--tile)) / repeat(3, 1fr);
+    grid-template: repeat(3, var(--tile)) / repeat(4, minmax(0, 1fr));
+  }
+  .game-tile:first-child {
+    grid-area: span 2 / span 2;
   }
   .game-tile {
-    padding-inline: 22px;
+    padding-inline: clamp(14px, 1.7vw, 22px);
   }
-  .game-tile:last-child {
-    grid-column: auto;
+  .join-tile {
+    padding-inline: clamp(12px, 1.6vw, 20px);
   }
   .game-tile .name,
-  .game-tile:last-child .name {
+  .join-tile .name {
     padding-bottom: 5px;
-    font-size: min(clamp(1.9rem, 3.4vw, 2.7rem), var(--tile) * 0.29);
+    font-size: min(clamp(1.5rem, 2.9vw, 2.5rem), var(--tile) * 0.27);
+  }
+  .join-tile .name {
+    font-size: min(clamp(1.4rem, 2.6vw, 2.25rem), var(--tile) * 0.25);
   }
   /* Always two lines tall, so the names line up. */
   .game-tile .rule,
-  .game-tile:last-child .rule {
+  .join-tile .rule {
     display: block;
     min-height: calc(2.5em + 12px);
-    font-size: 0.98rem;
+    font-size: clamp(0.86rem, 1.25vw, 0.98rem);
   }
   .game-tile[data-game='brawl'] {
-    padding-inline: 26px;
+    padding-inline: clamp(20px, 2.4vw, 32px);
   }
   .game-tile[data-game='brawl'] .name {
     padding-bottom: 6px;
-    font-size: min(7vw, 5.4rem, var(--tile) * 0.42);
+    font-size: min(7.8cqw, var(--tile) * 0.6);
   }
   .game-tile[data-game='brawl']:first-child .rule {
     min-height: 0;
-    padding-bottom: 20px;
-    font-size: 1.1rem;
+    padding-bottom: 22px;
+    font-size: clamp(1rem, 1.95cqw, 1.3rem);
+  }
+  .places {
+    padding-top: 16px;
+  }
+  .places i {
+    width: calc(var(--tile) * 0.11);
   }
   /* The border between the two colours moves over, to leave room for the words. */
   .game-tile[data-game='duel'] .art > g {
@@ -333,7 +396,26 @@
   }
   /* Room for two lines of text underneath. */
   .game-tile:not([data-game='brawl'], [data-game='duel']) .art-box {
-    bottom: 14%;
+    bottom: max(14%, 44px);
     right: 4px;
+  }
+}
+/* A tablet held upright: three by four. */
+@media (min-width: 720px) and (min-height: 501px) and (max-aspect-ratio: 1/1) {
+  .home {
+    --tile: clamp(132px, (100svh - 228px - var(--above) - var(--below)) / 4, 300px);
+  }
+  .tiles {
+    grid-template: repeat(4, var(--tile)) / repeat(3, minmax(0, 1fr));
+  }
+  .game-tile .name,
+  .join-tile .name {
+    font-size: min(clamp(1.8rem, 4.4cqw, 2.7rem), var(--tile) * 0.27);
+  }
+  .game-tile[data-game='brawl'] .name {
+    font-size: 10.4cqw;
+  }
+  .game-tile[data-game='brawl']:first-child .rule {
+    font-size: clamp(1rem, 2.6cqw, 1.3rem);
   }
 }

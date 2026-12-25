@@ -1,7 +1,7 @@
 import { BOT_LEVELS, type BotLevel, STARTING_RATING, updatedRating } from '../bots/skill.ts';
 import { type Game, GAMES, MAX_PLAYERS } from '../games/game.ts';
 import type { Standing } from '../games/ranking.ts';
-import { MARKS, type Seat } from '../match/players.ts';
+import { cleanName, MARKS, type Seat } from '../match/players.ts';
 import type { Style } from '../match/room.ts';
 import { load, save } from './storage.ts';
 
@@ -13,6 +13,8 @@ export interface Totals {
 
 /** What the site remembers about the player. Kept in this browser only. */
 export interface PlayerRecord {
+  /** What friends see online. Empty until it's been typed in somewhere. */
+  name: string;
   /** Index into `MARKS`. */
   mark: number;
   /** How strong the matched bots should be. */
@@ -30,6 +32,7 @@ export interface PlayerRecord {
 const KEY = 'vocabrawl.record.v1';
 
 const fresh = (): PlayerRecord => ({
+  name: '',
   // A mark of their own from the start. They can change it.
   mark: Math.floor(Math.random() * MARKS.length),
   rating: STARTING_RATING, totals: {}, streak: 0, bestStreak: 0,
@@ -43,11 +46,12 @@ export function repaired(saved: unknown): PlayerRecord {
   const record = fresh();
   if (typeof saved !== 'object' || saved === null) return record;
   const old = saved as Record<string, unknown>;
+  if (typeof old.name === 'string') record.name = cleanName(old.name, '');
   if (whole(old.mark, MARKS.length - 1)) record.mark = old.mark;
   if (typeof old.rating === 'number' && old.rating >= 0 && old.rating <= 1) record.rating = old.rating;
   if (whole(old.streak, 1e9)) record.streak = old.streak;
   if (whole(old.bestStreak, 1e9)) record.bestStreak = old.bestStreak;
-  if (old.way === 'solo' || old.way === 'pass') record.way = old.way;
+  if (old.way === 'solo' || old.way === 'pass' || old.way === 'online') record.way = old.way;
   if (BOT_LEVELS.includes(old.level as BotLevel)) record.level = old.level as BotLevel;
   if (whole(old.bots, MAX_PLAYERS - 1)) record.bots = old.bots;
   if (Array.isArray(old.names)) {
@@ -63,10 +67,10 @@ export function repaired(saved: unknown): PlayerRecord {
   return record;
 }
 
-/** Adds one finished round against bots, or alone. */
-export function withRound(record: PlayerRecord, game: Game, standings: readonly Standing[], seats: readonly Seat[]): PlayerRecord {
-  const you = seats.find((seat) => seat.skill === null)!;
-  const mine = standings.find((standing) => standing.id === you.id)!;
+/** Adds one finished round, if this player was in it. */
+export function withRound(record: PlayerRecord, game: Game, standings: readonly Standing[], me: string, seats: readonly Seat[]): PlayerRecord {
+  const mine = standings.find((standing) => standing.id === me);
+  if (!mine) return record;
   const others = standings.filter((standing) => standing !== mine);
   const before = record.totals[game] ?? { played: 0, won: 0, best: 0 };
   const isWin = others.length > 0 && mine.place === 1;
@@ -82,7 +86,8 @@ export function withRound(record: PlayerRecord, game: Game, standings: readonly 
   next.bestStreak = Math.max(record.bestStreak, next.streak);
   const share = others.reduce((sum, other) => sum + (other.place > mine.place ? 1 : other.place === mine.place ? 0.5 : 0), 0) / others.length;
   const skills = seats.flatMap((seat) => (seat.skill === null ? [] : [seat.skill]));
-  next.rating = updatedRating(record.rating, share, skills.reduce((sum, skill) => sum + skill, 0) / skills.length);
+  // Only bots say anything about how strong the next ones should be.
+  if (skills.length > 0) next.rating = updatedRating(record.rating, share, skills.reduce((sum, skill) => sum + skill, 0) / skills.length);
   return next;
 }
 

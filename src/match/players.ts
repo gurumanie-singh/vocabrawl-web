@@ -5,6 +5,9 @@ export const BOT_NAMES = ['Amp', 'Query', 'Bang', 'Star', 'Tilde', 'Hash', 'Perc
 
 export const LONGEST_NAME = 18;
 
+/** `away` hasn't been heard from for a while, and often comes back. `gone` has left. */
+export type Presence = 'here' | 'away' | 'gone';
+
 export interface Seat {
   readonly id: string;
   readonly name: string;
@@ -15,10 +18,14 @@ export interface Seat {
   /** Match points across the rounds so far. */
   points: number;
   wins: number;
+  /** Only changes online. On this screen, everyone is here. */
+  presence: Presence;
+  /** Done with the scores, and ready for the next round. */
+  isReady: boolean;
 }
 
 export const seat = (id: string, name: string, mark: number, skill: number | null = null): Seat => ({
-  id, name, mark, skill, points: 0, wins: 0,
+  id, name, mark, skill, points: 0, wins: 0, presence: 'here', isReady: false,
 });
 
 /** One line, not too long, and never empty. */
@@ -38,6 +45,21 @@ export function withBots(mark: number, count: number, skill: number, roll: () =>
     seats.push(seat(`bot-${own}`, BOT_NAMES[own]!, own, botSkill(skill, index)));
   }
   return seats;
+}
+
+/**
+ * The same person, changed just enough to tell them apart from the others in a room. Two people can
+ * easily have the same name, or marks of the same colour.
+ */
+export function distinct(name: string, mark: number, others: readonly Seat[]): { name: string; mark: number } {
+  const colors = others.map((other) => other.mark % MARK_COLORS);
+  if (colors.includes(mark % MARK_COLORS)) mark = MARKS.findIndex((_, index) => !colors.includes(index % MARK_COLORS));
+  const isTaken = (wanted: string) => others.some((other) => other.name.toLowerCase() === wanted.toLowerCase());
+  if (isTaken(name)) {
+    const stem = [...name].slice(0, LONGEST_NAME - 2).join('');
+    name = Array.from({ length: 8 }, (_, index) => `${stem} ${index + 2}`).find((wanted) => !isTaken(wanted)) ?? name;
+  }
+  return { name, mark };
 }
 
 /** People sharing this screen. */

@@ -48,7 +48,7 @@
 
 .match-bar {
   display: grid;
-  grid-template-columns: auto 1fr;
+  grid-template-columns: auto 1fr auto;
   align-items: center;
   padding: 0 2px;
 }
@@ -56,6 +56,12 @@
 .match-bar h1 {
   position: absolute;
   clip-path: inset(50%);
+}
+/* Between the way out and the clock, when the connection is down. */
+.trouble {
+  justify-self: center;
+  color: var(--quiet);
+  font-size: 0.95rem;
 }
 .time {
   justify-self: end;
@@ -140,6 +146,10 @@
 }
 .chip.leading .avatar {
   rotate: -8deg;
+}
+/* Gone quiet, or gone. */
+.away {
+  opacity: 0.5;
 }
 .who {
   min-width: 0;
@@ -374,6 +384,9 @@
 .key.wide {
   font-size: 0.85rem;
   font-weight: 800;
+}
+.key.useless {
+  opacity: 0.32;
 }
 .key.down {
   scale: 0.9;

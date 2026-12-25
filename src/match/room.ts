@@ -8,13 +8,17 @@ import type { TurnGame, TurnMove, TurnRejection } from '../games/turns.ts';
 import type { WordBank } from '../words/bank.ts';
 import { botSkill, type Seat } from './players.ts';
 
-/** `solo` is one person against bots. `pass` is several people sharing a screen. */
-export type Style = 'solo' | 'pass';
+/** `solo` is one person against bots. `pass` is several people sharing a screen. `online` is friends, each on a screen of their own. */
+export type Style = 'solo' | 'pass' | 'online';
 
-/** `handoff` waits for the next person to take the screen. `scores` shows a round's results. */
-export type Phase = 'handoff' | 'playing' | 'scores';
+/**
+ * `gathering` waits for friends to come in. `handoff` waits for the next person to take the screen.
+ * `scores` shows a round's results.
+ */
+export type Phase = 'gathering' | 'handoff' | 'playing' | 'scores';
 
 export interface Round {
+  readonly id: string;
   readonly index: number;
   readonly game: Game;
   readonly seed: number;
@@ -23,6 +27,8 @@ export interface Round {
   startsAt: number;
   readonly progress: Map<string, Progress>;
   readonly moves: TurnMove[];
+  /** Who dropped out before the end. */
+  readonly left: Set<string>;
   standings: Standing[];
 }
 
@@ -50,6 +56,10 @@ export const randomSeed = (): number => crypto.getRandomValues(new Uint32Array(1
 /** Three different games. */
 export const brawl = (seed: number): Game[] => new SeededRandom(seed, 'mix').shuffled(GAMES).slice(0, 3);
 
+const round = (index: number, game: Game, seed: number, players: readonly string[], startsAt: number): Round => ({
+  id: seed.toString(36), index, game, seed, players, startsAt, progress: new Map(), moves: [], left: new Set(), standings: [],
+});
+
 /**
  * One match, from the first countdown to the last scores.
  *
@@ -63,27 +73,30 @@ export class Room {
   static readonly LAST_LOOK = 1.4;
 
   readonly style: Style;
-  readonly seats: Seat[];
   readonly bank: WordBank;
+  seats: Seat[];
   games: readonly Game[];
-  phase: Phase = 'playing';
-  round!: Round;
+  isMix: boolean;
+  phase: Phase = 'gathering';
+  /** Before the first one starts, this is an empty round of the first game. */
+  round: Round;
   /** The board of a turn-based game. */
   duel: DuelGame | null = null;
   fuse: FuseGame | null = null;
   /** Who should have the screen, when it's passed around. */
   holder: string | null = null;
 
-  private readonly isMix: boolean;
-  private readonly clock: () => number;
-  private readonly makeSeed: () => number;
+  /** How long a race runs on after its clock has stopped. */
+  protected readonly grace: number = 0.3;
+  protected readonly clock: () => number;
+  protected readonly makeSeed: () => number;
+  protected readonly onFinish: (round: Round) => unknown;
+  protected lastTick: number;
+  protected finishAt: number | null = null;
   private readonly skill: (() => number) | undefined;
-  private readonly onFinish: (round: Round) => unknown;
-  private lastTick: number;
   private beats = new Map<string, Beat[]>();
   /** What the bot whose turn it is will do. */
   private decision: { index: number; choice: BotDecision } | null = null;
-  private finishAt: number | null = null;
 
   constructor(options: RoomOptions) {
     this.style = options.style;
@@ -96,7 +109,21 @@ export class Room {
     this.skill = options.skill;
     this.onFinish = options.onFinish ?? (() => {});
     this.lastTick = this.clock();
+    this.round = round(0, options.games[0]!, 0, [], 0);
+  }
+
+  /** Begins the first round. */
+  start(): this {
+    this.lastTick = this.clock();
     this.begin(0);
+    return this;
+  }
+
+  /** Takes everything off the table, until the next match. */
+  protected clearTable(): void {
+    this.round = round(0, this.games[0]!, 0, [], 0);
+    this.duel = this.fuse = null;
+    this.phase = 'gathering';
   }
 
   // Reading the room
@@ -114,16 +141,39 @@ export class Room {
     return this.duel ?? this.fuse;
   }
 
-  /** The person at this screen. */
+  /** Whose screen this is, or `null` when several people share it. */
+  get me(): string | null {
+    return this.style === 'pass' ? null : this.seats[0]!.id;
+  }
+
+  /** The person at this screen now. */
   get playerHere(): string {
-    if (this.style === 'solo') return this.seats[0]!.id;
-    return this.turnGame?.currentPlayer ?? this.holder ?? this.seats[0]!.id;
+    return this.me ?? this.turnGame?.currentPlayer ?? this.holder ?? this.seats[0]!.id;
+  }
+
+  /** What a player is called on this screen. */
+  nameOf(id: string): string {
+    return id === this.me ? 'You' : this.seat(id).name;
+  }
+
+  /** True when the person at this screen is taking part in this round. */
+  get isPlaying(): boolean {
+    return this.round.players.includes(this.playerHere);
   }
 
   /** True when the person at this screen can play a word. */
   get isMyTurn(): boolean {
-    const current = this.turnGame?.currentPlayer;
-    return this.phase === 'playing' && !!current && this.seat(current).skill === null;
+    return this.phase === 'playing' && this.turnGame !== null && this.turnGame.currentPlayer === this.playerHere;
+  }
+
+  /** This player's word, while it's on its way to whoever runs the room. */
+  get sentWord(): string {
+    return '';
+  }
+
+  /** False while nothing gets through to the others. */
+  get isConnected(): boolean {
+    return true;
   }
 
   progressOf(id: string): Progress {
@@ -169,10 +219,13 @@ export class Room {
     const { turnGame, elapsed } = this;
     if (!turnGame || !this.isMyTurn) return 'notYourTurn';
     if (elapsed < turnGame.turnStartsAt || elapsed >= turnGame.turnStartsAt + turnGame.turnLength) return 'notYourTurn';
-    const player = turnGame.currentPlayer!;
-    const problem = turnGame.rejection(word, player, this.bank.book);
-    if (!problem) this.move({ kind: 'word', player, word, time: elapsed });
+    const problem = turnGame.rejection(word, turnGame.currentPlayer!, this.bank.book);
+    if (!problem) this.submit(word);
     return problem;
+  }
+
+  protected submit(word: string): void {
+    this.move({ kind: 'word', player: this.turnGame!.currentPlayer!, word, time: this.elapsed });
   }
 
   /** The next person has the screen and is ready. */
@@ -184,7 +237,10 @@ export class Room {
 
   /** On from the results: the next round, or a rematch with new puzzles. */
   next(): void {
-    if (this.phase !== 'scores') return;
+    if (this.phase === 'scores') this.advance();
+  }
+
+  protected advance(): void {
     if (!this.isLastRound) return this.begin(this.round.index + 1);
     for (const seat of this.seats) seat.points = seat.wins = 0;
     if (this.isMix) this.games = brawl(this.makeSeed());
@@ -205,32 +261,53 @@ export class Room {
       this.round.startsAt += gap;
       if (this.finishAt !== null) this.finishAt += gap;
     }
+    this.run(now);
+  }
+
+  /** Moves the round forward: the bots, the turns, and the end of it. */
+  protected run(now: number): void {
     if (this.phase !== 'playing') return;
     if (isTurnBased(this.round.game)) this.runTurns();
     else this.updateBots(this.elapsed);
     this.checkFinish(now);
   }
 
-  private begin(index: number): void {
+  protected begin(index: number): void {
     const game = this.games[index]!;
     const seed = this.makeSeed();
     const ids = this.seats.map((seat) => seat.id);
     if (ids.length < minimumPlayers(game)) throw new Error(`${game} needs more players`);
     // A fair, shuffled order whenever going first matters.
     const players = isTurnBased(game) || this.style === 'pass' ? new SeededRandom(seed, 'turn.order').shuffled(ids) : ids;
-    this.round = {
-      index, game, seed, players, startsAt: this.clock() + Room.COUNTDOWN, progress: new Map(), moves: [], standings: [],
-    };
-    this.finishAt = null;
-    this.decision = null;
-    this.duel = game === 'duel' ? DuelGame.deal(seed, players, this.bank) : null;
-    this.fuse = game === 'fuse' ? FuseGame.deal(seed, players, this.bank) : null;
-    this.beats = new Map(this.seats.filter((seat) => seat.skill !== null)
-      .map((seat) => [seat.id, botBeats(game, seed, seat.name, seat.skill!, this.bank)]));
-    this.mirrorTurns();
+    this.deal(round(index, game, seed, players, this.clock() + Room.COUNTDOWN));
     const isPassed = this.style === 'pass' && !isTurnBased(game);
     this.holder = isPassed ? players[0]! : null;
     this.phase = isPassed ? 'handoff' : 'playing';
+  }
+
+  /** Puts a round on the table. */
+  protected deal(next: Round): void {
+    this.round = next;
+    this.layBoard();
+    this.prepareBots();
+  }
+
+  /** Sets up the shared board of a turn-based game, with everything that has been played so far. */
+  protected layBoard(): void {
+    const { game, seed, players, moves } = this.round;
+    this.duel = game === 'duel' ? DuelGame.deal(seed, players, this.bank) : null;
+    this.fuse = game === 'fuse' ? FuseGame.deal(seed, players, this.bank) : null;
+    for (const move of moves) this.turnGame?.apply(move);
+    this.mirrorTurns();
+  }
+
+  /** Works out ahead of time how every bot's race will go. */
+  protected prepareBots(): void {
+    const { game, seed } = this.round;
+    this.finishAt = null;
+    this.decision = null;
+    this.beats = new Map(this.seats.filter((seat) => seat.skill !== null)
+      .map((seat) => [seat.id, botBeats(game, seed, seat.name, seat.skill!, this.bank)]));
   }
 
   private updateBots(elapsed: number): void {
@@ -241,12 +318,18 @@ export class Room {
   // Turns
 
   private runTurns(): void {
-    const { turnGame, elapsed } = this;
+    const { turnGame, elapsed, round } = this;
     const current = turnGame?.currentPlayer;
     if (!turnGame || !current) return;
 
+    // Anyone who has gone gives up their place.
+    const gone = round.players.find((id) => this.seat(id).presence === 'gone' && !round.left.has(id));
+    if (gone !== undefined) {
+      round.left.add(gone);
+      return this.move({ kind: 'left', player: gone, time: Math.max(elapsed, turnGame.turnStartsAt) });
+    }
     // No people left in a game of Fuse: don't make them watch the bots.
-    if (this.fuse && this.seats.every((seat) => seat.skill !== null || this.fuse!.livesOf(seat.id) === 0)) {
+    if (this.fuse && round.players.every((id) => this.seat(id).skill !== null || this.fuse!.livesOf(id) === 0)) {
       return this.move({ kind: 'stop', player: current, time: elapsed });
     }
     if (elapsed < turnGame.turnStartsAt) return;
@@ -259,7 +342,12 @@ export class Room {
         return this.move(isLegal ? { kind: 'word', player: current, word, time: elapsed } : { kind: 'timeout', player: current, time: elapsed });
       }
     }
-    if (elapsed >= turnGame.turnStartsAt + turnGame.turnLength) this.move({ kind: 'timeout', player: current, time: elapsed });
+    if (elapsed >= this.deadline(turnGame)) this.move({ kind: 'timeout', player: current, time: elapsed });
+  }
+
+  /** When the current turn is over. */
+  protected deadline(game: TurnGame): number {
+    return game.turnStartsAt + game.turnLength;
   }
 
   private decide(name: string, skill: number): BotDecision {
@@ -273,7 +361,7 @@ export class Room {
     return this.decision.choice;
   }
 
-  private move(move: TurnMove): void {
+  protected move(move: TurnMove): void {
     this.round.moves.push(move);
     this.turnGame!.apply(move);
     this.mirrorTurns();
@@ -287,15 +375,19 @@ export class Room {
 
   // Finishing
 
+  /** True when no person is still racing. The rest of the bots' race is skipped then. */
+  protected get isEveryoneDone(): boolean {
+    return this.progressOf(this.playerHere).isFinished;
+  }
+
   private checkFinish(now: number): void {
     const { round, elapsed, turnGame } = this;
     if (this.finishAt === null) {
-      if (isTurnBased(round.game)) {
-        if (turnGame!.isOver) this.finishAt = now + 2.6;
-      } else if (elapsed >= TIME_LIMIT[round.game] + 0.3) {
+      if (turnGame) {
+        if (turnGame.isOver) this.finishAt = now + 2.6;
+      } else if (elapsed >= TIME_LIMIT[round.game] + this.grace) {
         this.finishAt = now;
-      } else if (this.progressOf(this.playerHere).isFinished) {
-        // The rest of the bots' race is skipped.
+      } else if (this.isEveryoneDone) {
         this.finishAt = now + Room.LAST_LOOK;
       }
     }
@@ -310,15 +402,17 @@ export class Room {
     }
   }
 
-  private finish(): void {
+  protected finish(): void {
     const { round } = this;
     // Bots get credit for what they would have done in the time left.
     this.updateBots(TIME_LIMIT[round.game]);
-    round.standings = standings(round.players, round.progress);
+    for (const id of round.players) if (this.seat(id).presence === 'gone') round.left.add(id);
+    round.standings = standings(round.players, round.progress, round.left);
     for (const standing of round.standings) {
       const seat = this.seat(standing.id);
       seat.points += standing.points;
-      if (standing.place === 1) seat.wins += 1;
+      seat.isReady = false;
+      if (standing.place === 1 && !standing.left) seat.wins += 1;
     }
     this.holder = null;
     this.phase = 'scores';

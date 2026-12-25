@@ -1,0 +1,35 @@
+{
+  "rules": {
+    // An online room. Everyone in it has one entry, with the last thing they said. See src/online/.
+    "rooms": {
+      "$code": {
+        // Knowing the code is what lets you in. Rooms can't be listed.
+        ".read": "auth != null && $code.matches(/^[BCDFGHJKLMNPQRTVWXZ]{6}$/)",
+        // A room can be cleared away once it's a day old.
+        ".write": "auth != null && !newData.exists() && root.child('opened').child($code).val() < now - 86400000",
+        "$player": {
+          // You can only speak for yourself, and only in a room that's open. What someone said can be
+          // cleared away by the others once they've been silent for a minute.
+          ".write": "auth != null && ((auth.uid === $player && root.child('opened').child($code).exists()) || (!newData.exists() && data.child('at').val() < now - 60000))",
+          ".validate": "newData.hasChildren(['says', 'at'])",
+          "says": { ".validate": "newData.isString() && newData.val().length <= 64000" },
+          "at": { ".validate": "newData.val() === now" },
+          // Their page has closed. They may be back in a moment.
+          "off": { ".validate": "newData.val() === true" },
+          "$other": { ".validate": false }
+        }
+      }
+    },
+    // When each room was opened.
+    "opened": {
+      // Only rooms from before yesterday can be listed, so whoever opens the next one can clear them
+      // away. It has to be asked for exactly like this: `<` doesn't work on what a query asks for.
+      ".read": "auth != null && query.orderByValue && query.endAt === now - now % 86400000 - 86400000 && query.limitToFirst <= 20",
+      ".indexOn": ".value",
+      "$code": {
+        ".write": "auth != null && ((!data.exists() && newData.val() === now) || (!newData.exists() && data.val() < now - 86400000))",
+        ".validate": "$code.matches(/^[BCDFGHJKLMNPQRTVWXZ]{6}$/) && newData.val() === now"
+      }
+    }
+  }
+}

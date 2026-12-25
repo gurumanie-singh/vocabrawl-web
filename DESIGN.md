@@ -26,10 +26,11 @@ Tiles have weight: they drop, settle and lock. The springs in `src/styles/base.c
 
 | Where | Phone | Wide |
 |---|---|---|
-| Home | Two columns, with Brawl on top | Three by three, with Brawl taking two |
+| Home | Two columns, with Brawl on top | Four by three, or three by four on an upright tablet, with Brawl taking four |
 | Choosing | The game above, the choices below | Side by side |
 | Playing | One column | The same column, bigger on big screens |
-| On its side | The board on the left, everything else on the right. Home is three by three, with names and pictures only | |
+| On its side | The board on the left, everything else on the right. Home is four by three, with names and pictures only | |
+| Waiting for friends | The game above, then the link, the players and Start | Side by side |
 | Scores | The winner above, everyone below | Side by side |
 
 Boards are sized by the space that's left, with container units, so they fit any window without scrolling.
@@ -37,9 +38,12 @@ Boards are sized by the space that's left, with container units, so they fit any
 ## Decisions worth keeping
 
 - **Keys act when they're touched, not when they're let go**, several fingers can type at once, and a touch in a gap goes to the nearest key. Anything slower feels broken in a race.
-- **The clock stops while the page is hidden.** Nobody should lose to a phone call.
+- **The clock stops while the page is hidden.** Nobody should lose to a phone call. Online it can't, because the others are playing on.
 - **Bots called Matched follow the player's results** from one match to the next.
-- **Only games against bots, or alone, count as your results.** On a shared screen, nobody knows whose they'd be.
+- **Games on a shared screen don't count as your results.** Nobody knows whose they'd be.
+- **A link is a place to meet.** Whoever opens it first waits there, whoever comes late plays from the next round, and it still works after everyone has gone home, until the room is cleared away a day later.
+- **Nobody has to stay for the others to keep playing.** If whoever opened the room leaves, the next in line runs it, and nobody notices.
+- **Leaving an online match asks first**, because it's the only thing here that spoils somebody else's game.
 - **Colour runs to the edge of the glass.** Safari paints behind the clock in the colour of whatever is pinned to the top of the page, so coloured screens are pinned, and pages with a coloured top have a sliver of it (`edge` in `src/ui/theme.ts`).
 - **Nothing sits under the camera or the home bar**, upright or sideways. `--above`, `--below` and `--beside` say how much room those take.
 - **Leaving a match is one step back**, with the X, Escape or the browser's own button.

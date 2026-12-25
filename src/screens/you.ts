@@ -1,9 +1,9 @@
 import { type Game, GAMES, isTurnBased } from '../games/game.ts';
-import { MARKS } from '../match/players.ts';
+import { cleanName, MARKS } from '../match/players.ts';
 import type { Router } from '../router.ts';
 import { played, record, resetResults, update, won } from '../store/record.ts';
 import { number, TITLE } from '../text.ts';
-import { choiceRow, closeButton } from '../ui/controls.ts';
+import { choiceRow, closeButton, nameField } from '../ui/controls.ts';
 import { h } from '../ui/dom.ts';
 import { move, spring } from '../ui/motion.ts';
 import { avatar } from '../ui/players.ts';
@@ -53,7 +53,9 @@ export class YouScreen implements Screen {
           move(place.firstElementChild!, [{ scale: 0.8 }, { scale: 1 }], spring('settle'));
         },
       }), avatar(index))));
-    return h('section', { class: 'identity' }, place, h('div', {}, h('h1', { class: 'display', tabindex: -1 }, 'You'), h('p', {}, 'Pick a mark to play as')), marks);
+    const name = nameField({ value: record().name, label: 'Your name', onInput: (typed) => update({ name: cleanName(typed, '') }) });
+    name.classList.add('display');
+    return h('section', { class: 'identity' }, place, h('div', {}, h('h1', { class: 'sr', tabindex: -1 }, 'You'), name, h('p', {}, 'What friends see online')), marks);
   }
 
   private draw(): void {
@@ -70,7 +72,7 @@ export class YouScreen implements Screen {
     const count = played(mine);
     this.results.replaceChildren(
       h('div', { class: 'figures' }, figure(count, 'Played'), figure(won(mine), 'Won'), figure(mine.bestStreak, 'Best streak')),
-      count > 0 ? h('ul', { class: 'lines' }, ...GAMES.filter((game) => mine.totals[game]).map(line)) : h('p', {}, 'Games against bots, or on your own, are counted here. They’re kept in this browser only.'),
+      count > 0 ? h('ul', { class: 'lines' }, ...GAMES.filter((game) => mine.totals[game]).map(line)) : h('p', {}, 'Your games are counted here, except the ones on a shared screen. They’re kept in this browser only.'),
       ...(count > 0 ? [this.reset()] : []));
   }
 

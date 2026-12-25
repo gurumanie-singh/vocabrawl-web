@@ -4,7 +4,8 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { build } from 'vite';
 import { beforeAll, describe, expect, test } from 'vitest';
-import { ROUTES, SITE } from '../src/site.ts';
+import { SERVERS } from '../src/online/servers.ts';
+import { PRIVATE, ROUTES, SITE } from '../src/site.ts';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const read = (name: string) => readFileSync(new URL(`../${name}`, import.meta.url), 'utf8');
@@ -49,12 +50,15 @@ describe('every page', () => {
     }
   });
 
-  test('may only use its own files', () => {
+  test('may only use its own files, and only talk to the online rooms', () => {
+    expect(SERVERS).toHaveLength(3);
+    for (const server of SERVERS) expect(server).toMatch(/^https:\/\/(\*\.asia-southeast1\.firebasedatabase\.app|(identitytoolkit|securetoken)\.googleapis\.com)$/);
     for (const [route, page] of [...pages(), ['404', files.get('404.html')!] as const]) {
       const policy = /http-equiv="Content-Security-Policy" content="([^"]+)"/.exec(page)?.[1] ?? '';
       expect(policy, route).toContain("default-src 'none'");
       expect(policy).toContain("trusted-types 'none'");
-      expect(policy).not.toMatch(/unsafe|\*|https?:|data:|blob:/);
+      expect(policy).toContain(`connect-src 'self' ${SERVERS.join(' ')};`);
+      expect(policy.replace(SERVERS.join(' '), '')).not.toMatch(/unsafe|\*|https?:|data:|blob:/);
       // The policy has to come before anything it's meant to stop.
       expect(page.indexOf('Content-Security-Policy')).toBeLessThan(page.search(/<(script|link|style)/));
       expect(page).not.toMatch(/<style|\sstyle="|\son\w+="|<script(?![^>]*\ssrc=)/);
@@ -83,7 +87,7 @@ test('the address is the same everywhere', () => {
   expect(read('public/CNAME').trim()).toBe(hostname);
   expect(read('public/robots.txt')).toContain(`Sitemap: ${SITE}sitemap.xml`);
   const listed = [...files.get('sitemap.xml')!.matchAll(/<loc>(.+)<\/loc>/g)].map(([, address]) => address);
-  expect(listed).toEqual(ROUTES.filter((route) => route !== 'you').map((route) => (route === 'home' ? SITE : `${SITE}${route}/`)));
+  expect(listed).toEqual(ROUTES.filter((route) => !PRIVATE.includes(route)).map((route) => (route === 'home' ? SITE : `${SITE}${route}/`)));
 });
 
 test('publishing only runs steps that can’t change underneath it', () => {
