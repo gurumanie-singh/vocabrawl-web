@@ -397,6 +397,15 @@ noscript {
   margin-bottom: -6px;
   background: inherit;
 }
+/* Screens that don't scroll, or that scroll inside the page. */
+:is(.result, .countdown, .handoff) > .edge {
+  position: fixed;
+  inset: 0 0 auto;
+  margin: 0;
+}
+:is(.countdown, .handoff) > .edge.bottom {
+  inset: auto 0 0;
+}
 
 /* Moving between pages: a tile grows into the page it opens. The page around it isn't part of that, or
    it couldn't be used until it was over. */

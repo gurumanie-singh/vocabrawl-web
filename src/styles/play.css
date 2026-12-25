@@ -732,8 +732,7 @@
 /* The game's colour fills the screen while everyone gets ready. */
 .countdown,
 .handoff {
-  /* Not just as tall as its parent: pinned to the screen, so Safari carries the colour on to the edges. */
-  position: fixed;
+  position: absolute;
   inset: 0;
   z-index: 1;
   display: grid;
@@ -746,6 +745,8 @@
   view-transition-name: face;
 }
 .handoff {
+  position: relative;
+  height: 100%;
   --tile-color: var(--on);
   --tile-text: var(--color);
 }

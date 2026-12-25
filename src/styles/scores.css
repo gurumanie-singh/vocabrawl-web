@@ -15,11 +15,6 @@
   background: #2b2b2d;
   color: var(--cream);
 }
-/* The scores scroll inside the page, and only the page itself counts. */
-.result .edge {
-  position: fixed;
-  inset: 0 0 auto;
-}
 .result .close {
   z-index: 1;
   position: absolute;
@@ -162,7 +157,7 @@
     padding: 80px clamp(24px, 5vw, 72px) clamp(20px, 7vh, 72px);
     border-radius: 0;
   }
-  .result .edge {
+  .result > .edge {
     display: none;
   }
   .result h1,

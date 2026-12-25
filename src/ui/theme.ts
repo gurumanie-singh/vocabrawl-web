@@ -24,5 +24,8 @@ export function tintBrowser(top: Element): void {
   document.querySelector('meta[name="theme-color"]')!.setAttribute('content', getComputedStyle(top).backgroundColor);
 }
 
-/** Since iOS 26, Safari paints behind the clock in the colour of whatever is pinned to the top of the page. */
-export const edge = (): HTMLElement => h('i', { class: 'edge', 'aria-hidden': 'true' });
+/**
+ * Since iOS 26, Safari paints behind the clock and its own buttons in the colour of whatever is pinned
+ * to that edge of the page, unless it's as big as the page. So this is a sliver of its parent's colour.
+ */
+export const edge = (side: 'top' | 'bottom' = 'top'): HTMLElement => h('i', { class: `edge ${side}`, 'aria-hidden': 'true' });

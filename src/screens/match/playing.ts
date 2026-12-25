@@ -5,6 +5,7 @@ import { MatchBar } from '../../ui/clock.ts';
 import { closeButton } from '../../ui/controls.ts';
 import { h } from '../../ui/dom.ts';
 import { isStill, move, spring } from '../../ui/motion.ts';
+import { edge } from '../../ui/theme.ts';
 import { BlitzBoard } from '../boards/blitz.ts';
 import type { Board } from '../boards/board.ts';
 import { CrackBoard } from '../boards/crack.ts';
@@ -73,7 +74,7 @@ class Countdown {
 
   constructor(private readonly room: Room, onLeave: () => void, private readonly onLift: () => void) {
     const { round, games, isSeries } = room;
-    this.el = h('div', { class: 'countdown', 'data-game': round.game },
+    this.el = h('div', { class: 'countdown', 'data-game': round.game }, edge(), edge('bottom'),
       h('div', { class: 'above' }, closeButton(onLeave), isSeries && h('b', {}, `Round ${round.index + 1} of ${games.length}`)),
       this.place,
       h('div', { class: 'words', role: 'status' }, h('b', {}, TITLE[round.game]), h('p', { class: 'display' }, RULE[round.game])));
