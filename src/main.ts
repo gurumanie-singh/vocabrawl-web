@@ -92,7 +92,7 @@ document.addEventListener('keydown', (event) => {
   if (event.key !== 'Escape') {
     // Someone typing a name, or a control that has the keyboard's attention.
     if (target.closest('input[type="text"]')) return;
-    if (/^(Enter| |Arrow.*)$/.test(event.key) && target.closest('button, a, input, summary')) return;
+    if (/^(Enter| |Arrow.*)$/.test(event.key) && target.closest(event.key === 'Enter' ? 'button, a, summary' : 'button, a, input, summary')) return;
     if (event.repeat && event.key !== 'Backspace') return;
   }
   if (screen?.key?.(event.key)) event.preventDefault();

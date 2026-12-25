@@ -84,9 +84,13 @@
   padding-bottom: 4px;
   font-size: calc(var(--tile) * 0.43);
 }
-.game-tile[data-game='brawl'] .rule {
+/* The wide ones have room to say what they are. */
+.game-tile:is(:first-child, :last-child) .rule {
   display: block;
   font-size: min(0.85rem, 3.5vw);
+}
+.game-tile:last-child .name {
+  padding-bottom: 3px;
 }
 
 /* The drawings. Two of them are the whole face of the tile. */
@@ -239,12 +243,14 @@
   .game-tile:last-child {
     grid-column: auto;
   }
-  .game-tile .name {
+  .game-tile .name,
+  .game-tile:last-child .name {
     padding-bottom: 5px;
     font-size: clamp(1.9rem, 3.4vw, 2.7rem);
   }
   /* Always two lines tall, so the names line up. */
-  .game-tile .rule {
+  .game-tile .rule,
+  .game-tile:last-child .rule {
     display: block;
     min-height: calc(2.5em + 12px);
     font-size: 0.98rem;
@@ -256,7 +262,7 @@
     padding-bottom: 6px;
     font-size: clamp(3.4rem, 7vw, 5.4rem);
   }
-  .game-tile[data-game='brawl'] .rule {
+  .game-tile[data-game='brawl']:first-child .rule {
     min-height: 0;
     padding-bottom: 20px;
     font-size: 1.1rem;

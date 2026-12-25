@@ -25,7 +25,7 @@ export class SetupScreen implements Screen {
   private level = record().level;
   private bots: number;
   private names = [...record().names];
-  private readonly start = h('button', { type: 'submit', class: 'button main' }, 'Play');
+  private readonly start = h('button', { type: 'button', class: 'button main', onclick: () => void this.play() }, 'Play');
   private readonly problem = h('p', { class: 'problem', role: 'status' });
   private isStarting = false;
   private isClosed = false;
@@ -37,16 +37,10 @@ export class SetupScreen implements Screen {
       h('p', {}, detail(choice)),
       closeButton(onClose));
     this.el = h('main', { class: 'setup' }, this.top,
-      h('form', {
-        class: 'options', novalidate: true,
-        onsubmit: (event: SubmitEvent) => {
-          event.preventDefault();
-          void this.play();
-        },
-      },
-      (choice === 'crack' || choice === 'duel') && legend(),
-      h('div', { class: 'ways', role: 'radiogroup', 'aria-label': 'Who’s playing' }, this.wayRow('solo', this.botOptions()), this.wayRow('pass', this.peopleOptions())),
-      h('div', { class: 'go' }, this.problem, this.start)));
+      h('div', { class: 'options' },
+        (choice === 'crack' || choice === 'duel') && legend(),
+        h('div', { class: 'ways', role: 'radiogroup', 'aria-label': 'Who’s playing' }, this.wayRow('solo', this.botOptions()), this.wayRow('pass', this.peopleOptions())),
+        h('div', { class: 'go' }, this.problem, this.start)));
     this.nameStart();
     // Most of the wait is over by the time anyone has chosen.
     loadBank().catch(() => {});

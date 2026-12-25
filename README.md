@@ -46,7 +46,7 @@ Every push to `main` is tested and published to GitHub Pages by `.github/workflo
 | `src/text.ts` | The wording |
 | `src/site.ts` | The address, and the title and description of every page |
 
-Nothing below `play/` in that list knows about the page, so the rules and whole matches can be tested without a browser.
+The first five know nothing about the page, so the rules and whole matches can be tested without a browser.
 
 ## The same as the app
 
