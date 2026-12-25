@@ -1,0 +1,45 @@
+# How Vocabrawl looks and moves
+
+The site and the iPhone app should feel like one thing. The app came first, so when they disagree, the app is right.
+
+## Rules
+
+- **Everything you can press is a tile.** A flat colour, a slightly thicker lower edge, and it sinks when pressed. The edge is the only shadow there is.
+- **The colours come from the icon.** Mustard, sage and coral, split by thick black lines, on cream or near-black. Each game owns one of them, and it fills the screen on the way into that game.
+- **Two voices.** DM Serif Display for names and headlines. Nunito for letters, numbers and everything else.
+- **Letters say what they mean without colour.** In the right place, a tile sits square. In the wrong place, it's crooked. Not in the word, it's hollow.
+- **Players are punctuation marks.** Bots are named after theirs, and nobody shares a colour.
+- **The board is the biggest thing on the screen while you play.** Players on top, news in one line that never moves anything, controls at the bottom.
+- **The way out is always in the top left corner.**
+- **Say it once.** One rule per game, one button that starts it.
+
+## How things move
+
+Tiles have weight: they drop, settle and lock. The springs in `src/styles/base.css` are the app's, worked out as CSS curves.
+
+- **A tile grows into the page it opens**, and that page grows into the countdown. Only the coloured part takes part, so the rest of the page can be used at once.
+- **Letters turn over one after another** and change colour when they're edge-on, so nothing gives the answer away early.
+- **The small drawings explain the game.** They play when you point at them, and one of them moves now and then.
+- **For people who ask their device for less movement, nothing moves** and nothing is lost.
+
+## Screens
+
+| Where | Phone | Wide |
+|---|---|---|
+| Home | Two columns, with Brawl on top | Three by three, with Brawl taking two |
+| Choosing | The game above, the choices below | Side by side |
+| Playing | One column | The same column, bigger on big screens |
+| On its side | The board on the left, everything else on the right | |
+| Scores | The winner above, everyone below | Side by side |
+
+Boards are sized by the space that's left, with container units, so they fit any window without scrolling.
+
+## Decisions worth keeping
+
+- **Keys act when they're touched, not when they're let go**, several fingers can type at once, and a touch in a gap goes to the nearest key. Anything slower feels broken in a race.
+- **The clock stops while the page is hidden.** Nobody should lose to a phone call.
+- **Bots called Matched follow the player's results** from one match to the next.
+- **Only games against bots, or alone, count as your results.** On a shared screen, nobody knows whose they'd be.
+- **Leaving a match is one step back**, with the X, Escape or the browser's own button.
+- **Every page is a real file**, so links, bookmarks and search engines work without any code.
+- `public/og.png` is the picture people see when the site is shared: the icon's black lines across 1200 by 630, and the name.
