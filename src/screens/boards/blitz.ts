@@ -3,7 +3,7 @@ import { BlitzGame } from '../../games/blitz.ts';
 import type { Room, Round } from '../../match/room.ts';
 import { BlitzPlay } from '../../play/blitz.ts';
 import { capitalized } from '../../text.ts';
-import { h, setText } from '../../ui/dom.ts';
+import { h, onPress, setText } from '../../ui/dom.ts';
 import { replace } from '../../ui/motion.ts';
 import { GameBoard } from './board.ts';
 
@@ -19,14 +19,8 @@ export class BlitzBoard extends GameBoard<BlitzPlay> {
     this.options = Array.from({ length: BlitzGame.OPTIONS }, (_, index) => {
       const word = h('span');
       this.words.push(word);
-      return h('button', {
-        type: 'button', class: 'option',
-        onpointerdown: (event: PointerEvent) => {
-          event.preventDefault();
-          if (event.button <= 0) this.act(() => this.play.choose(index));
-        },
-        onclick: (event: MouseEvent) => event.detail === 0 && this.act(() => this.play.choose(index)),
-      }, h('kbd', { 'aria-hidden': 'true' }, String(index + 1)), word);
+      return h('button', { type: 'button', class: 'option', ...onPress(() => this.act(() => this.play.choose(index))) },
+        h('kbd', { 'aria-hidden': 'true' }, String(index + 1)), word);
     });
     this.build([this.stack], [h('div', { class: 'options-list' }, ...this.options)]);
     this.update();

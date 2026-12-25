@@ -2,7 +2,7 @@ import { EXACT, type Mark, MAX_GUESSES, PRESENT, WORD_LENGTH } from '../games/ga
 import { h, setText } from './dom.ts';
 import { isStill, move, shake, spring } from './motion.ts';
 
-const SPOKEN: Record<Mark, string> = { 0: 'not in the word', 1: 'wrong place', 2: 'right place' };
+export const SPOKEN: Record<Mark, string> = { 0: 'not in the word', 1: 'wrong place', 2: 'right place' };
 
 /**
  * One letter on a board.

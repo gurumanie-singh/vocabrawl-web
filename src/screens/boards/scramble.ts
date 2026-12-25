@@ -1,6 +1,6 @@
 import type { Room, Round } from '../../match/room.ts';
 import { ScramblePlay } from '../../play/scramble.ts';
-import { h, setVars } from '../../ui/dom.ts';
+import { h, onPress, setVars } from '../../ui/dom.ts';
 import { replace, shake } from '../../ui/motion.ts';
 import { GameBoard, isLetter } from './board.ts';
 
@@ -27,12 +27,7 @@ export class ScrambleBoard extends GameBoard<ScramblePlay> {
     const { letters } = this.play;
     this.tiles = letters.map((letter, index) => {
       const tile = h('button', {
-        type: 'button', class: 'letter-tile loose', 'aria-label': letter,
-        onpointerdown: (event: PointerEvent) => {
-          event.preventDefault();
-          if (event.button <= 0) this.act(() => this.play.tap(index));
-        },
-        onclick: (event: MouseEvent) => event.detail === 0 && this.act(() => this.play.tap(index)),
+        type: 'button', class: 'letter-tile loose', 'aria-label': letter, ...onPress(() => this.act(() => this.play.tap(index))),
       }, letter);
       setVars(tile, { '--lean': `${LEANS[index % LEANS.length]}deg` });
       return tile;

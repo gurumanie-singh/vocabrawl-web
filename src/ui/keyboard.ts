@@ -1,5 +1,6 @@
 import type { Mark } from '../games/game.ts';
-import { h, svg } from './dom.ts';
+import { h, isEndOfTouch, svg } from './dom.ts';
+import { SPOKEN } from './tiles.ts';
 
 const ROWS = ['QWERTYUIOP', 'ASDFGHJKL', 'ZXCVBNM'];
 
@@ -36,7 +37,7 @@ export class Keyboard {
       onpointerup: (event: PointerEvent) => this.lift(event.pointerId),
       onpointercancel: (event: PointerEvent) => this.lift(event.pointerId),
       // Only for screen readers and the like. Fingers and mice have already been dealt with.
-      onclick: (event: MouseEvent) => event.detail === 0 && this.fire((event.target as Element).closest('button')),
+      onclick: (event: MouseEvent) => !isEndOfTouch(event) && this.fire((event.target as Element).closest('button')),
     }, ...this.rows);
   }
 
@@ -104,8 +105,10 @@ export class Keyboard {
     if (!marks) return;
     for (const [name, key] of this.keys) {
       const mark = marks.get(name);
+      if (key.dataset.mark === (mark === undefined ? undefined : String(mark))) continue;
       if (mark === undefined) delete key.dataset.mark;
       else key.dataset.mark = String(mark);
+      key.setAttribute('aria-label', mark === undefined ? name : `${name}, ${SPOKEN[mark]}`);
     }
   }
 }

@@ -1,7 +1,7 @@
 import { LadderGame } from '../../games/ladder.ts';
 import type { Room, Round } from '../../match/room.ts';
 import { LadderPlay } from '../../play/ladder.ts';
-import { h, setText, svg } from '../../ui/dom.ts';
+import { h, onPress, setText, svg } from '../../ui/dom.ts';
 import { Keyboard } from '../../ui/keyboard.ts';
 import { move, replace, shake } from '../../ui/motion.ts';
 import { GameBoard, typeKey } from './board.ts';
@@ -16,14 +16,7 @@ class Rungs {
 
   constructor(private readonly play: LadderPlay, onPick: (position: number) => void) {
     const target = play.game.current?.target ?? '';
-    this.letters = Array.from({ length: LadderGame.LETTERS }, (_, index) => h('button', {
-      type: 'button', class: 'letter-tile',
-      onpointerdown: (event: PointerEvent) => {
-        event.preventDefault();
-        if (event.button <= 0) onPick(index);
-      },
-      onclick: (event: MouseEvent) => event.detail === 0 && onPick(index),
-    }));
+    this.letters = Array.from({ length: LadderGame.LETTERS }, (_, index) => h('button', { type: 'button', class: 'letter-tile', ...onPress(() => onPick(index)) }));
     this.word = h('div', { class: 'word' }, ...this.letters);
     this.el = h('div', { class: 'rungs' }, this.past, this.word,
       svg('svg', { class: 'down', viewBox: '0 0 24 24', 'aria-hidden': 'true' }, svg('path', { d: 'M12 4v15m-6-6 6 6 6-6' })),

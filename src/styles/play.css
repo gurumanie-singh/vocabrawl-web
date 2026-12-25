@@ -116,6 +116,7 @@
 
 /* Everyone in a race. */
 .race-strip {
+  container-type: inline-size;
   position: relative;
   height: 44px;
   margin: 0 12px;
@@ -168,7 +169,7 @@
   --size: 29px;
 }
 .tight .who b {
-  font-size: min(0.9rem, 3.4vw);
+  font-size: min(0.9rem, 3.7cqw);
 }
 /* Three rival boards leave no room for words. */
 .no-words .who {
