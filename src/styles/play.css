@@ -864,9 +864,17 @@
 @media (max-height: 500px) and (min-width: 560px) {
   .play {
     grid-template: auto auto auto minmax(0, 1fr) / minmax(0, 1fr) minmax(0, 1fr);
-    --key: clamp(30px, 11dvh, 44px);
+    --key: clamp(24px, 14dvh - 13px, 44px);
     gap: 4px 12px;
     max-width: calc(940px + 2 * var(--beside));
+    padding-bottom: max(8px, var(--below));
+  }
+  .notices {
+    height: 24px;
+  }
+  .tool {
+    height: 42px;
+    border-radius: 14px;
   }
   .play > :is(.match-bar, .race-strip, .turn-strip, .notices) {
     grid-column: 2;
@@ -888,5 +896,14 @@
   .countdown .words,
   .handoff .words {
     padding-left: 22px;
+  }
+}
+/* With Safari's buttons above the page, and its tabs. */
+@media (max-height: 330px) and (min-width: 560px) {
+  .play {
+    row-gap: 2px;
+  }
+  .race-strip {
+    height: 36px;
   }
 }

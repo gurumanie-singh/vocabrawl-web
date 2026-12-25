@@ -210,7 +210,17 @@
   }
   .details .go {
     position: sticky;
-    padding: 10px 6px calc(8px + var(--below));
+    display: grid;
+    grid-template-columns: 1fr auto;
+    column-gap: 4px;
+    padding: 6px 6px max(8px, var(--below));
+  }
+  .go .button {
+    height: 50px;
+  }
+  .go .quiet-button {
+    width: auto;
+    padding-inline: 16px;
   }
 }
 @media (min-width: 900px) and (min-height: 501px) {
