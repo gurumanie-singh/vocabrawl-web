@@ -1,0 +1,346 @@
+1|n|ANCHOR|A heavy weight that keeps a ship in place
+1|n|ORCHARD|Land where fruit trees are grown
+1|n|COMPASS|A tool that points north
+1|n|VOLCANO|A mountain that can erupt with lava
+1|n|LIBRARY|A place that lends books
+1|n|BLIZZARD|A severe snowstorm
+1|n|PASSENGER|Someone travelling in a vehicle they aren't driving
+1|n|RECIPE|Instructions for cooking a dish
+1|n|SOUVENIR|Something kept as a reminder of a trip
+1|n|TENANT|Someone who pays rent to live somewhere
+1|n|APPETITE|A desire for food
+1|n|CEREMONY|A formal event marking a special occasion
+1|n|FOSSIL|Remains of ancient life preserved in rock
+1|n|GLACIER|A slow-moving river of ice
+1|n|JURY|A group who decide the verdict in a trial
+1|n|KENNEL|A shelter for a dog
+1|n|LAGOON|Shallow water cut off from the sea by a reef
+1|n|MURAL|A painting made directly on a wall
+1|n|OASIS|A green place with water in a desert
+1|n|PENINSULA|Land almost surrounded by water
+1|n|QUARRY|A place where stone is dug out
+1|n|RIVAL|Someone competing for the same goal|foe
+1|n|SCULPTOR|An artist who carves statues
+1|n|THERMOMETER|An instrument that measures temperature
+1|n|UMPIRE|The person who enforces the rules in cricket|official
+1|n|REFEREE|The official who controls a football match|official
+1|n|WARDROBE|A tall cupboard for clothes
+1|n|ZOOLOGIST|A scientist who studies animals
+1|n|BIOGRAPHY|The story of a person's life, told by someone else
+1|n|CANYON|A deep valley with steep sides|drop
+1|n|DROUGHT|A long period without rain
+1|n|ECLIPSE|When one object in space hides another
+1|n|FURNACE|An enclosed fire that produces great heat
+1|n|GOSSIP|Casual talk about other people's private lives
+1|n|HURDLE|A barrier that runners jump over
+1|n|JIGSAW|A puzzle made of interlocking pieces
+1|n|MASCOT|A character or animal meant to bring a team luck|luck
+1|n|NECTAR|Sweet liquid that bees collect from flowers
+1|n|PLUMBER|Someone who fits and repairs pipes
+1|n|SATELLITE|An object that orbits a planet
+1|n|WITNESS|Someone who saw an event happen
+1|n|AVALANCHE|A mass of snow sliding down a mountain
+1|n|BAKERY|A place that makes and sells bread
+1|n|CHORUS|The part of a song that repeats
+1|n|DETOUR|A longer route that avoids a blocked road
+1|v|WHISPER|To speak very quietly
+1|v|BORROW|To take something and give it back later
+1|v|APPLAUD|To clap to show approval
+1|v|ABANDON|To leave behind for good
+1|v|BOAST|To talk too proudly about yourself
+1|v|CELEBRATE|To mark a happy event
+1|v|DECORATE|To make something look more attractive|adorn
+1|v|ESCAPE|To get free
+1|v|FORBID|To order that something must not be done
+1|v|GATHER|To bring together in one place|collect
+1|v|HESITATE|To pause before acting, unsure|waver
+1|v|IGNORE|To pay no attention to
+1|v|JUGGLE|To keep several objects in the air at once
+1|v|KNEEL|To go down on one or both knees
+1|v|MIMIC|To copy someone's voice or actions
+1|v|NIBBLE|To take tiny bites
+1|v|OBEY|To do as you are told
+1|v|PERSUADE|To convince someone to do something|coax
+1|v|QUARREL|To argue angrily
+1|v|REHEARSE|To practise for a performance
+1|v|SHIVER|To shake from cold or fear
+1|v|TRANSLATE|To turn words into another language
+1|v|VANISH|To disappear suddenly
+1|v|WANDER|To walk around with no clear purpose|roam
+1|v|YAWN|To open your mouth wide when tired
+1|v|POSTPONE|To move an event to a later time|delay
+1|v|RESCUE|To save from danger|save
+1|v|SCATTER|To throw in many directions|spread
+1|a|ANCIENT|Very, very old
+1|a|BRITTLE|Hard but easily snapped|fragile
+1|a|CAUTIOUS|Careful to avoid danger|careful
+1|a|ENORMOUS|Extremely large
+1|a|FRAGILE|Easily damaged|fragile
+1|a|GENEROUS|Happy to give more than expected|kind
+1|a|HOLLOW|Empty inside|empty
+1|a|IDENTICAL|Exactly the same
+1|a|JEALOUS|Wanting what someone else has
+1|a|LOYAL|Always faithful to friends
+1|a|MISCHIEVOUS|Fond of playful trouble
+1|a|NERVOUS|Worried about what might happen|timid
+1|a|OBVIOUS|Very easy to see or understand|clear
+1|a|PATIENT|Able to wait calmly|calm
+1|a|RUSTY|Covered in reddish-brown flakes
+1|a|SCARCE|Hard to find because there is so little of it|rare
+1|a|TRANSPARENT|Clear enough to see through|clear
+1|a|URGENT|Needing attention right away
+1|a|VACANT|Not being lived in or used|empty
+1|a|WEARY|Very tired|tired
+1|a|CURIOUS|Eager to find things out
+1|a|STUBBORN|Refusing to change your mind|stubborn
+1|a|SWIFT|Moving very fast
+1|a|TIMID|Shy and easily frightened|timid
+1|a|HUMID|When the air feels damp and warm
+1|a|SPACIOUS|With plenty of room
+1|a|NOCTURNAL|Active at night
+1|a|EDIBLE|Safe to eat
+2|n|ITINERARY|A plan of a journey
+2|n|ANECDOTE|A short, amusing true story
+2|n|ARCHIPELAGO|A group of islands
+2|n|CATALYST|Something that sparks a change
+2|n|CENSUS|An official count of a population
+2|n|DILEMMA|A choice between two difficult options
+2|n|FACADE|The front of a building, or a false appearance
+2|n|GRATITUDE|The feeling of being thankful
+2|n|HYPOTHESIS|An idea waiting to be tested
+2|n|INCENTIVE|Something that encourages you to act
+2|n|JARGON|Words that only specialists understand|words
+2|n|LABYRINTH|A confusing maze
+2|n|MEDIOCRITY|The state of being only average
+2|n|NOSTALGIA|A fond longing for the past
+2|n|OMEN|A sign of what is to come|foresee
+2|n|PARADOX|A statement that seems to contradict itself|contrary
+2|n|REMNANT|A small part that is left over|trace
+2|n|SABBATICAL|Long leave from work to study or travel|break
+2|n|TALISMAN|An object believed to bring good fortune|luck
+2|n|UTOPIA|An imaginary perfect place
+2|n|VERDICT|The decision reached in a trial
+2|n|WHIM|A sudden, unexplained wish
+2|n|ZENITH|The highest point
+2|n|ALIBI|Proof of being elsewhere at the time of a crime
+2|n|CHASM|A deep crack in the ground|drop
+2|n|DEXTERITY|Skill with the hands
+2|n|ECHELON|A level or rank in an organisation
+2|n|FEUD|A long, bitter quarrel|feud
+2|n|GLIMPSE|A very quick look
+2|n|HEIRLOOM|A treasured object passed down a family
+2|n|INTUITION|Knowing something without reasoning|foresee
+2|n|MOMENTUM|The force that keeps something moving
+2|n|NICHE|A role or place that suits someone perfectly
+2|n|PREMONITION|A feeling that something is about to happen|foresee
+2|n|RAPPORT|A friendly, easy understanding between people
+2|n|SYNOPSIS|A short summary of a plot
+2|n|TURMOIL|Great confusion or unrest
+2|n|VIGIL|A quiet watch kept through the night
+2|n|APPRENTICE|Someone learning a trade on the job
+2|n|BALLAD|A slow song that tells a story
+2|n|CRITERION|A standard used to judge something
+2|n|DEBRIS|Scattered pieces left after destruction|trace
+2|n|ETIQUETTE|The rules of polite behaviour
+2|n|FORTNIGHT|Two weeks
+2|n|HIATUS|A pause or gap in activity|break
+2|n|INSOMNIA|Trouble sleeping
+2|n|MIRAGE|Something seen that isn't really there
+2|n|PROTAGONIST|The main character in a story
+2|n|REPLICA|An exact copy
+2|n|SILHOUETTE|A dark outline against a bright background
+2|n|STALEMATE|A position where nobody can win
+2|n|TRILOGY|A set of three related books or films
+2|n|VENDETTA|A long campaign of revenge|feud
+2|n|PHILANTHROPIST|Someone who gives generously to good causes
+2|n|AMNESIA|Loss of memory
+2|n|CONNOISSEUR|An expert judge of quality or taste
+2|n|PSEUDONYM|A false name used by a writer
+2|n|HORIZON|The line where earth and sky seem to meet
+2|n|AMPHIBIAN|An animal that lives on land and in water
+2|n|MOSAIC|A picture made of small coloured pieces
+2|n|ALGORITHM|A set of steps for solving a problem
+2|n|FRICTION|Resistance when two surfaces rub together
+2|v|ACCUMULATE|To build up gradually|collect
+2|v|BEWILDER|To confuse completely|confuse
+2|v|CONDONE|To accept behaviour that is wrong
+2|v|DETER|To discourage someone from acting|prevent
+2|v|FABRICATE|To invent in order to deceive|adorn
+2|v|GLOAT|To enjoy someone else's failure openly
+2|v|HINDER|To make progress difficult|prevent
+2|v|IMPROVISE|To make it up as you go along
+2|v|LAMENT|To express deep sadness
+2|v|MEANDER|To follow a winding path|roam
+2|v|NEGLECT|To fail to look after
+2|v|ORCHESTRATE|To plan and direct carefully
+2|v|PLUMMET|To fall steeply|shrink
+2|v|QUENCH|To satisfy a thirst
+2|v|RELINQUISH|To give up or let go of|giveup
+2|v|THRIVE|To grow or do very well|grow
+2|v|UNDERMINE|To weaken little by little|weaken
+2|v|WITHER|To dry up and shrivel|weaken
+2|v|YEARN|To long for something
+2|v|AMPLIFY|To make louder or stronger
+2|v|BARTER|To trade goods without money
+2|v|CONFISCATE|To take something away as a punishment
+2|v|DISPERSE|To break up and go separate ways|spread
+2|v|EAVESDROP|To listen in secretly
+2|v|HOARD|To keep far more than you need|collect
+2|v|INTERCEPT|To stop something on its way
+2|v|MEDIATE|To help two sides reach agreement
+2|v|PROCRASTINATE|To keep putting things off|delay
+2|v|RECUPERATE|To recover from an illness
+2|v|SALVAGE|To save from a wreck|save
+2|v|TRESPASS|To enter land without permission
+2|v|VERIFY|To check that something is true|prove
+2|v|DWINDLE|To become smaller and smaller|shrink
+2|v|EMBELLISH|To add extra, sometimes untrue, details|adorn
+2|v|INSTIGATE|To start trouble on purpose
+2|v|RECIPROCATE|To do the same in return
+2|v|SUBSIDE|To sink or become less intense|shrink
+2|v|ALIENATE|To make someone feel unwelcome
+2|v|PONDER|To think about something carefully|think
+2|v|ENDORSE|To give public approval to
+2|a|AMBIGUOUS|Having more than one possible meaning|unclear
+2|a|BLEAK|Cold, bare and without hope
+2|a|CANDID|Open and honest
+2|a|DILIGENT|Hard-working and careful|careful
+2|a|ECCENTRIC|Odd in an interesting way|odd
+2|a|FEASIBLE|Possible to do
+2|a|GULLIBLE|Easily fooled
+2|a|HAPHAZARD|With no plan or order
+2|a|IMPARTIAL|Not favouring either side
+2|a|JOVIAL|Cheerful and friendly|friendly
+2|a|LUCRATIVE|Making a lot of money
+2|a|METICULOUS|Careful about every detail|careful
+2|a|NONCHALANT|Relaxed, as if nothing matters|calm
+2|a|OBSOLETE|Out of date and no longer used|unused
+2|a|PRISTINE|As clean as new
+2|a|QUAINT|Old-fashioned in a charming way|charming
+2|a|REDUNDANT|No longer needed|unused
+2|a|SPONTANEOUS|Done on the spur of the moment
+2|a|TENTATIVE|Not yet certain or final
+2|a|UNANIMOUS|Agreed by everyone
+2|a|VERSATILE|Able to do many different things
+2|a|WHIMSICAL|Playful and fanciful|odd
+2|a|ZEALOUS|Full of eager enthusiasm
+2|a|ARID|Extremely dry
+2|a|BUOYANT|Able to float
+2|a|COHERENT|Clear and easy to follow|clear
+2|a|DORMANT|Asleep for now, but able to wake|tired
+2|a|ELUSIVE|Hard to catch or find|rare
+2|a|FRUGAL|Careful not to waste money
+2|a|GREGARIOUS|Fond of company|friendly
+2|a|HOSTILE|Unfriendly and ready to fight|angry
+2|a|INDIFFERENT|Not caring either way|calm
+2|a|LETHARGIC|Lacking energy|tired
+2|a|MUNDANE|Ordinary and unexciting|dull
+2|a|OBLIVIOUS|Not noticing what is going on
+2|a|PRECARIOUS|Likely to fall or collapse
+2|a|RUTHLESS|Showing no mercy
+2|a|SERENE|Peaceful and untroubled|calm
+2|a|TEDIOUS|Too long and boring|dull
+2|a|VOLATILE|Likely to change suddenly|changing
+2|a|AMBIDEXTROUS|Able to use both hands equally well
+2|a|BILINGUAL|Able to speak two languages
+2|a|CONTAGIOUS|Easily passed from person to person
+2|a|DERELICT|Abandoned and falling apart|empty
+2|a|INEVITABLE|Certain to happen
+2|a|LUMINOUS|Giving off light
+2|a|POMPOUS|Full of self-importance|showy
+3|n|QUORUM|The fewest members needed for a meeting to count
+3|n|TRIBUTARY|A river that flows into a larger one
+3|n|ACUMEN|Sharp judgement, especially in business
+3|n|BRAVADO|A show of boldness meant to impress|confident
+3|n|CACOPHONY|A harsh mixture of sounds
+3|n|DEARTH|A serious lack of something
+3|n|EPIPHANY|A sudden moment of understanding|foresee
+3|n|HUBRIS|Excessive pride that invites disaster|confident
+3|n|IDIOSYNCRASY|A habit peculiar to one person
+3|n|JUXTAPOSITION|Placing things side by side for contrast|contrary
+3|n|MALAISE|A vague feeling of unease
+3|n|NEMESIS|The opponent you can never seem to beat|foe
+3|n|OXYMORON|Two opposite words together, like "deafening silence"|contrary
+3|n|PANACEA|A cure for everything
+3|n|QUAGMIRE|Soft, boggy ground, or a hopeless mess
+3|n|RENAISSANCE|A rebirth of interest or learning
+3|n|SOLACE|Comfort in a time of sadness
+3|n|TIRADE|A long, angry speech|speech
+3|n|UMBRAGE|Offence taken at an insult
+3|n|VESTIGE|A trace of something that has gone|trace
+3|n|ANTITHESIS|The exact opposite|contrary
+3|n|CLICHE|A phrase worn out by overuse|words
+3|n|DICHOTOMY|A split into two opposing parts|contrary
+3|n|EUPHEMISM|A mild word used in place of a harsh one|words
+3|n|GAMUT|The full range of something
+3|n|INTERLUDE|A short break between two parts|break
+3|n|LEXICON|The vocabulary of a language or subject|words
+3|n|MNEMONIC|A trick for remembering something
+3|n|PALINDROME|A word that reads the same backwards
+3|n|SOLILOQUY|A speech an actor gives alone on stage|speech
+3|n|APLOMB|Calm self-confidence under pressure|confident
+3|n|CRESCENDO|A gradual increase in loudness
+3|n|ZEITGEIST|The spirit of a particular time
+3|v|ABDICATE|To give up a throne|giveup
+3|v|BELITTLE|To make someone seem unimportant|insult
+3|v|CAPITULATE|To stop resisting and surrender|giveup
+3|v|DISPARAGE|To speak of something as worthless|insult
+3|v|EXACERBATE|To make a bad situation worse
+3|v|FLUMMOX|To leave someone completely baffled|confuse
+3|v|INFURIATE|To make extremely angry
+3|v|LANGUISH|To grow weak through neglect|weaken
+3|v|MITIGATE|To make less severe|ease
+3|v|OBFUSCATE|To make deliberately unclear|confuse
+3|v|PLACATE|To calm someone's anger|ease
+3|v|RUMINATE|To turn a thought over and over|think
+3|v|SUPPLANT|To take the place of another|replace
+3|v|USURP|To seize a throne without the right to it|replace
+3|v|VACILLATE|To keep changing your mind|waver
+3|v|WHEEDLE|To get your way through flattery|coax
+3|v|ASSUAGE|To ease an unpleasant feeling|ease
+3|v|CORROBORATE|To back something up with more evidence|prove
+3|v|DELINEATE|To mark out precisely
+3|v|EXTRAPOLATE|To estimate by extending a known trend
+3|v|FORESTALL|To prevent something by acting first|prevent
+3|v|PROLIFERATE|To increase rapidly in number|grow
+3|v|REITERATE|To say again for emphasis
+3|v|TRAVERSE|To go from one side to the other|roam
+3|v|SQUANDER|To waste foolishly
+3|v|RENOUNCE|To give up a claim or belief publicly|giveup
+3|a|ACRIMONIOUS|Full of bitterness|angry
+3|a|BELLIGERENT|Eager to start a fight|angry
+3|a|CLANDESTINE|Kept secret, often because it isn't allowed|secret
+3|a|DEBONAIR|Stylish, charming and confident|charming
+3|a|EPHEMERAL|Lasting a very short time
+3|a|FASTIDIOUS|Fussy and hard to please|careful
+3|a|GARRULOUS|Talking far too much|talk
+3|a|HACKNEYED|Overused until it has lost its meaning|dull
+3|a|INDELIBLE|Impossible to remove or forget
+3|a|JADED|Tired and bored from having too much of something|tired
+3|a|LACONIC|Using very few words|talk
+3|a|MAGNANIMOUS|Generous and forgiving towards a rival|kind
+3|a|NEFARIOUS|Wicked or criminal
+3|a|OSTENTATIOUS|Designed to show off wealth|showy
+3|a|PRAGMATIC|Dealing with things sensibly and realistically|wise
+3|a|QUIXOTIC|Hopelessly idealistic|odd
+3|a|RECALCITRANT|Stubbornly disobedient|stubborn
+3|a|SAGACIOUS|Wise and a good judge|wise
+3|a|TACITURN|Quiet by nature, saying little|talk
+3|a|UBIQUITOUS|Found everywhere
+3|a|VORACIOUS|Having a huge appetite
+3|a|WINSOME|Charming in a sweet, innocent way|charming
+3|a|AMICABLE|Friendly and without argument|friendly
+3|a|CAPRICIOUS|Given to sudden changes of mood|changing
+3|a|INCONGRUOUS|Strangely out of place|odd
+3|a|INSIPID|Lacking flavour|dull
+3|a|LUDICROUS|So silly it deserves laughter
+3|a|MELLIFLUOUS|Smooth and sweet to listen to
+3|a|PETULANT|Sulky and childishly bad-tempered|angry
+3|a|SOPORIFIC|Causing sleep|tired
+3|a|SURREPTITIOUS|Done quietly in the hope nobody notices|secret
+3|a|TENACIOUS|Holding on firmly and never giving up|stubborn
+3|a|VERBOSE|Using more words than needed|talk
+3|a|INTREPID|Fearless and adventurous
+3|a|CONVOLUTED|Complicated and hard to follow|unclear
+3|a|AESTHETIC|Concerned with beauty
+3|a|BENEVOLENT|Kind and wanting to help others|kind

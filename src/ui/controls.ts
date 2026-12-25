@@ -1,0 +1,79 @@
+import type { Notice } from '../play/race.ts';
+import { h, setVars, svg } from './dom.ts';
+import { move, spring } from './motion.ts';
+
+/** Leaves a screen. Always in the same corner. */
+export const closeButton = (onclick: () => void): HTMLButtonElement =>
+  h('button', { type: 'button', class: 'close', 'aria-label': 'Close', onclick },
+    svg('svg', { viewBox: '0 0 24 24', 'aria-hidden': 'true' }, svg('path', { d: 'M6 6l12 12M18 6 6 18' })));
+
+export interface ChoiceOptions<T> {
+  /** What is being chosen, for screen readers. */
+  label: string;
+  options: readonly T[];
+  title: (option: T) => string;
+  selected: T;
+  onPick: (option: T) => void;
+  /** As small as its options, instead of filling the width. */
+  isCompact?: boolean;
+}
+
+let groups = 0;
+
+/** A few choices side by side. The highlight slides to the one that's picked. */
+export function choiceRow<T>({ label, options, title, selected, onPick, isCompact = false }: ChoiceOptions<T>): HTMLElement {
+  const name = `choice-${(groups += 1)}`;
+  const highlight = h('i', { class: 'highlight', 'aria-hidden': 'true' });
+  const row = h('div', { class: isCompact ? 'choices compact' : 'choices', role: 'radiogroup', 'aria-label': label }, highlight);
+  const slide = () => {
+    const picked = row.querySelector('label:has(:checked)');
+    if (picked instanceof HTMLElement) setVars(highlight, { '--x': `${picked.offsetLeft}px`, '--w': `${picked.offsetWidth}px` });
+  };
+  row.append(...options.map((option) => h('label', {},
+    h('input', {
+      type: 'radio', name, class: 'sr', checked: option === selected,
+      onchange: () => {
+        slide();
+        onPick(option);
+      },
+    }),
+    h('span', {}, title(option)))));
+  // Also places it the first time, once the row has a size.
+  new ResizeObserver(slide).observe(row);
+  return row;
+}
+
+/** A few words about what just happened. The space is always kept, so nothing jumps. */
+export class NoticeLine {
+  readonly el = h('div', { class: 'notice', role: 'status' });
+  private shown: Notice | null = null;
+  private hiding: ReturnType<typeof setTimeout> | undefined;
+
+  /** `resting` is what the line says when there's nothing new. */
+  constructor(private resting: () => { text: string; isStrong?: boolean } = () => ({ text: '' })) {}
+
+  update(notice: Notice | null): void {
+    if (notice && notice !== this.shown) {
+      this.shown = notice;
+      clearTimeout(this.hiding);
+      this.hiding = setTimeout(() => {
+        this.hiding = undefined;
+        this.rest();
+      }, 1500);
+      this.write(notice.text, notice.tone);
+      move(this.el.firstElementChild!, [{ opacity: 0, scale: 0.7 }, {}], spring('quick'));
+    } else if (this.hiding === undefined) {
+      this.rest();
+    }
+  }
+
+  private rest(): void {
+    const { text, isStrong } = this.resting();
+    this.write(text, isStrong ? 'strong' : 'plain');
+  }
+
+  private write(text: string, tone: string): void {
+    if (this.el.textContent === text && this.el.firstElementChild?.className === tone) return;
+    this.el.replaceChildren(h('span', { class: tone }, text));
+  }
+}

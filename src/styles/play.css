@@ -1,0 +1,944 @@
+.match {
+  height: 100dvh;
+  overflow: hidden;
+  -webkit-user-select: none;
+  user-select: none;
+}
+.playing {
+  position: relative;
+  height: 100%;
+}
+/* Players on top, the board in the middle, controls at the bottom. The board gets whatever is left. */
+.play {
+  /* As big as things get. */
+  --square: 62px;
+  --letter: 68px;
+  --rung: 76px;
+  --grid: 432px;
+  --option: 64px;
+  --key: clamp(38px, 7.2dvh, 50px);
+  --key-gap: clamp(5px, 1.3dvh, 9px);
+  display: grid;
+  grid-template: auto auto auto minmax(0, 1fr) auto / minmax(0, 1fr);
+  gap: 8px;
+  width: 100%;
+  max-width: calc(520px + 2 * var(--beside));
+  height: 100%;
+  max-height: 900px;
+  margin: 0 auto;
+  padding: var(--above) calc(6px + var(--beside)) calc(8px + var(--below));
+}
+/* Tablets and large windows. */
+@media (min-width: 700px) and (min-height: 880px) {
+  .playing {
+    display: grid;
+    align-items: center;
+  }
+  .play {
+    --square: 76px;
+    --letter: 84px;
+    --rung: 94px;
+    --grid: 540px;
+    --option: 72px;
+    --key: 58px;
+    max-width: 640px;
+    max-height: 1060px;
+  }
+}
+
+.match-bar {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  padding: 0 2px;
+}
+.match-bar .display {
+  display: none;
+}
+.time {
+  justify-self: end;
+  padding-right: 12px;
+  font-size: 1.45rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+.time.low {
+  color: var(--wrong);
+}
+.time-bar {
+  grid-column: 1 / -1;
+  height: 5px;
+  margin: 6px 6px;
+  border-radius: 3px;
+  background: var(--surface);
+  overflow: hidden;
+}
+.time-bar i {
+  display: block;
+  height: 100%;
+  border-radius: 3px;
+  background: var(--text);
+  translate: calc((var(--left, 1) - 1) * 100%) 0;
+}
+/* In a turn-based game, the colour of whoever is playing. */
+.time-bar [data-tone] {
+  background: var(--color);
+}
+.time-bar .low {
+  background: var(--wrong);
+}
+.fuse-line {
+  grid-column: 1 / -1;
+  width: calc(100% - 12px);
+  height: 40px;
+  margin: 0 6px;
+  fill: none;
+  stroke-width: 6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  overflow: visible;
+}
+.fuse-line .whole {
+  stroke: var(--surface);
+}
+.fuse-line .unburnt {
+  stroke: var(--text);
+}
+.fuse-line .mustard {
+  fill: var(--mustard);
+}
+.fuse-line .ray {
+  stroke: var(--mustard);
+  stroke-width: 4.5;
+}
+
+/* Everyone in a race. */
+.race-strip {
+  position: relative;
+  height: 44px;
+  margin: 0 12px;
+}
+.chip {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: calc(100% / var(--count));
+  height: 100%;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-right: 6px;
+  translate: calc(var(--place) * 100%) 0;
+  transition: translate var(--settle-time) var(--settle);
+}
+.chip .avatar {
+  --size: 32px;
+  transition: rotate var(--settle-time) var(--settle);
+}
+.chip.leading .avatar {
+  rotate: -8deg;
+}
+.who {
+  min-width: 0;
+  display: grid;
+  line-height: 1.2;
+}
+.who > * {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.who b {
+  font-size: 0.9rem;
+}
+.who span {
+  color: var(--quiet);
+  font-size: 0.82rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+/* Four in a row are a tight fit on a phone. */
+.tight .chip {
+  gap: 6px;
+  padding-right: 2px;
+}
+.tight .avatar {
+  --size: 29px;
+}
+.tight .who b {
+  font-size: min(0.9rem, 3.4vw);
+}
+/* Three rival boards leave no room for words. */
+.no-words .who {
+  position: absolute;
+  clip-path: inset(50%);
+}
+.mini-board {
+  flex: none;
+  display: grid;
+  grid-template-columns: repeat(5, 4.5px);
+  gap: 1.5px;
+}
+.mini-board i {
+  height: 4.5px;
+  border-radius: 1.2px;
+  background: var(--surface);
+}
+.mini-board [data-mark='0'] {
+  background: color-mix(in srgb, var(--wrong) 40%, transparent);
+}
+.mini-board [data-mark='1'] {
+  background: var(--mustard);
+}
+.mini-board [data-mark='2'] {
+  background: var(--sage);
+}
+
+/* The players of a turn-based game. Whoever is playing is lifted out of the row. */
+.turn-strip {
+  display: flex;
+  gap: 6px;
+  padding: 0 4px;
+}
+.place {
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 54px;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 0 12px 0 10px;
+  border-radius: 18px;
+  opacity: 0.55;
+  transition:
+    opacity 0.2s,
+    background 0.2s;
+}
+.place.playing {
+  background: var(--surface);
+  opacity: 1;
+}
+.place b {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 1rem;
+}
+.place > :last-child {
+  margin-left: auto;
+}
+.points {
+  font-size: 1.45rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+.lives {
+  display: flex;
+  gap: 4px;
+}
+.lives i {
+  width: 11px;
+  height: 11px;
+  border-radius: 3.5px;
+  background: var(--mustard);
+  transition:
+    scale var(--settle-time) var(--settle),
+    background 0.2s;
+}
+.lives .lost {
+  background: var(--faint);
+  scale: 0.75;
+}
+/* The name goes underneath when there are more of them. */
+.many .place {
+  display: grid;
+  grid-template-columns: auto auto;
+  place-content: center;
+  gap: 2px 7px;
+  min-height: 62px;
+  padding: 0 5px;
+}
+.many .avatar {
+  --size: 30px;
+}
+.many b {
+  grid-area: 2 / 1 / auto / span 2;
+  text-align: center;
+  font-size: 0.8rem;
+}
+.many .points {
+  font-size: 1.25rem;
+}
+
+.notices {
+  display: grid;
+  align-items: center;
+  height: 28px;
+}
+.notices > * {
+  grid-area: 1 / 1;
+  text-align: center;
+  white-space: nowrap;
+}
+.notice span {
+  display: inline-block;
+  font-size: 1.1rem;
+  font-weight: 800;
+}
+.notice .good {
+  color: var(--right);
+}
+.notice .bad {
+  color: var(--wrong);
+}
+.notice .plain {
+  color: var(--quiet);
+}
+
+.board {
+  container-type: size;
+  min-height: 0;
+}
+.stack {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+}
+.stack > * {
+  grid-area: 1 / 1;
+}
+.leaving {
+  pointer-events: none;
+}
+
+/* Six rows of five letters. */
+.word-board {
+  --gap: 7px;
+  --tile: clamp(20px, min((100cqh - 5 * var(--gap)) / 6, (100cqw - 6 * var(--gap)) / 5), var(--square));
+  display: grid;
+  align-content: center;
+  justify-content: center;
+  gap: var(--gap);
+  height: 100cqh;
+}
+.row {
+  display: flex;
+  gap: var(--gap);
+}
+.tile {
+  --lip: calc(var(--tile) * 0.055);
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: var(--tile);
+  height: var(--tile);
+  border-radius: calc(var(--tile) * 0.23);
+  background: var(--surface);
+  color: var(--text);
+  font-size: calc(var(--tile) * 0.54);
+  font-weight: 800;
+  line-height: 1;
+}
+.tile.has-letter {
+  padding-bottom: var(--lip);
+  background: var(--raised);
+  box-shadow:
+    inset 0 1px rgb(255 255 255 / 0.26),
+    inset 0 calc(-1 * var(--lip)) rgb(0 0 0 / 0.2);
+}
+.tile[data-mark='2'] {
+  background: var(--sage);
+  color: var(--ink);
+}
+/* In the wrong place, a letter sits crooked. */
+.tile[data-mark='1'] {
+  background: var(--mustard);
+  color: var(--ink);
+  rotate: -7deg;
+}
+.row .tile[data-mark='1'] {
+  animation: tilt var(--tilt-time) var(--tilt) 0.1s backwards;
+}
+@keyframes tilt {
+  from {
+    rotate: 0deg;
+  }
+}
+/* Not in the word at all, it's left hollow. */
+.tile[data-mark='0'] {
+  padding: 0;
+  background: none;
+  color: var(--wrong);
+  box-shadow: inset 0 0 0 max(1.5px, var(--tile) * 0.042) color-mix(in srgb, var(--wrong) 42%, transparent);
+}
+
+/* Loose letters, in Scramble, Ladder and the results. */
+.letter-tile {
+  --color: var(--raised);
+  --on: var(--text);
+  --lip: calc(var(--tile) * 0.055);
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: var(--tile);
+  height: var(--tile);
+  padding-inline: 0;
+  border-radius: calc(var(--tile) * 0.23);
+  font-size: calc(var(--tile) * 0.52);
+  font-weight: 800;
+  line-height: 1;
+}
+.letter-tile.sage {
+  --color: var(--sage);
+  --on: var(--ink);
+}
+.slot {
+  display: grid;
+  place-items: center;
+  width: var(--tile);
+  height: var(--tile);
+  border: 2.5px solid var(--slot);
+  border-radius: calc(var(--tile) * 0.23);
+}
+
+.keyboard {
+  display: grid;
+  gap: var(--key-gap);
+  touch-action: none;
+  transition: opacity 0.2s;
+}
+.keyboard[inert] {
+  opacity: 0.4;
+}
+.keys {
+  display: flex;
+  justify-content: center;
+  gap: 6px;
+}
+.key {
+  flex: 0 0 calc((100% - 54px) / 10);
+  height: var(--key);
+  display: grid;
+  place-items: center;
+  border-radius: 9px;
+  background: var(--raised);
+  font-size: 1.3rem;
+  font-weight: 700;
+  line-height: 1;
+  touch-action: none;
+  transition:
+    scale 0.16s ease-out,
+    background 0.25s,
+    color 0.25s;
+}
+.keys .wide {
+  flex: 1 1 0;
+}
+.key.wide {
+  font-size: 0.85rem;
+  font-weight: 800;
+}
+.key.down {
+  scale: 0.9;
+  filter: brightness(1.12);
+  transition-duration: 0.03s;
+}
+.key[data-mark='2'] {
+  background: var(--sage);
+  color: var(--ink);
+}
+.key[data-mark='1'] {
+  background: var(--mustard);
+  color: var(--ink);
+}
+.key[data-mark='0'] {
+  background: none;
+  color: color-mix(in srgb, var(--wrong) 76%, transparent);
+  box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--wrong) 28%, transparent);
+}
+.key svg {
+  width: 24px;
+}
+.key .body {
+  fill: currentcolor;
+}
+.key .cross {
+  fill: none;
+  stroke: var(--raised);
+  stroke-width: 2.4;
+  stroke-linecap: round;
+}
+/* Takes the keyboard's place once you've finished. */
+.verdict {
+  display: grid;
+  place-items: center;
+  height: calc(3 * var(--key) + 2 * var(--key-gap));
+  font-size: 2.4rem;
+  animation: appear 0.3s 0.5s backwards;
+}
+@keyframes appear {
+  from {
+    opacity: 0;
+  }
+}
+
+.tools {
+  display: flex;
+  gap: 10px;
+  padding: 0 10px;
+}
+.tool {
+  --color: var(--raised);
+  --on: var(--text);
+  --lip: 4px;
+  flex: 1;
+  height: 54px;
+  padding-inline: 0;
+  border-radius: 18px;
+  font-size: 1.05rem;
+  font-weight: 700;
+}
+.tool.small {
+  height: 44px;
+  border-radius: 15px;
+  font-size: 0.95rem;
+}
+.controls {
+  display: grid;
+  gap: 10px;
+}
+
+/* Scramble */
+.letters {
+  --gap: 9px;
+  --tile: clamp(24px, (100cqw - 12px - var(--gap) * (var(--count) - 1)) / var(--count), var(--letter));
+  --apart: min(17.5cqh, 84px);
+  position: relative;
+  width: calc(var(--count) * (var(--tile) + var(--gap)) - var(--gap));
+  height: 100cqh;
+}
+.letters > * {
+  position: absolute;
+  top: calc(50cqh - var(--tile) / 2);
+  left: 0;
+  translate: calc(var(--place) * (var(--tile) + var(--gap))) calc(-1 * var(--apart));
+}
+.loose {
+  --color: var(--paper);
+  --on: var(--ink);
+  touch-action: none;
+  transition:
+    translate var(--quick-time) var(--quick),
+    rotate var(--quick-time) var(--quick);
+}
+.loose:not(.placed) {
+  translate: calc(var(--place) * (var(--tile) + var(--gap))) var(--apart);
+  rotate: var(--lean);
+}
+
+/* Grid */
+[data-game='grid'] .notices {
+  height: 46px;
+}
+.tracing {
+  font-size: 2.2rem;
+  font-weight: 900;
+  letter-spacing: 0.01em;
+  line-height: 1;
+}
+.covered {
+  visibility: hidden;
+}
+[data-game='grid'] .board {
+  display: grid;
+  place-items: center;
+}
+.letter-grid {
+  --side: min(100cqw - 16px, 100cqh, var(--grid));
+  position: relative;
+  width: var(--side);
+  height: var(--side);
+  touch-action: none;
+  cursor: pointer;
+}
+.letter-grid > * {
+  position: absolute;
+  inset: 0;
+}
+.letter-grid .cells {
+  display: grid;
+  grid-template: repeat(4, 1fr) / repeat(4, 1fr);
+}
+.cells i {
+  --lip: calc(var(--side) * 0.0125);
+  margin: 6%;
+  border-radius: calc(var(--side) * 0.05);
+  background: var(--raised);
+  box-shadow:
+    inset 0 1px rgb(255 255 255 / 0.26),
+    inset 0 calc(-1 * var(--lip)) rgb(0 0 0 / 0.2);
+}
+.cells i.on {
+  background: var(--mustard);
+  box-shadow: inset 0 var(--lip) rgb(0 0 0 / 0.2);
+}
+.cells span {
+  place-self: center;
+  font-size: calc(var(--side) * 0.115);
+  font-weight: 800;
+  line-height: 1;
+  translate: 0 -5%;
+}
+.cells span.on {
+  color: var(--ink);
+  translate: 0 5%;
+}
+.letter-grid svg {
+  width: 100%;
+  height: 100%;
+}
+.letter-grid polyline {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 0.15;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  opacity: 0.24;
+}
+/* The latest finds, newest first, running off the edge. */
+.found {
+  display: flex;
+  gap: 16px;
+  height: 52px;
+  padding-left: 14px;
+  overflow: hidden;
+  color: var(--quiet);
+  font-size: 0.95rem;
+  font-weight: 700;
+  mask-image: linear-gradient(90deg, #000 82%, transparent);
+}
+
+/* Ladder */
+.rungs {
+  --tile: clamp(34px, min((100cqw - 60px) / 4, 27cqh), var(--rung));
+  display: grid;
+  justify-items: center;
+  gap: min(3.5cqh, 22px);
+}
+.past {
+  display: grid;
+  align-content: end;
+  justify-items: center;
+  height: 46px;
+  color: var(--text);
+  font-size: 1.05rem;
+  font-weight: 800;
+  letter-spacing: 0.25em;
+  text-indent: 0.25em;
+  line-height: 1.3;
+  opacity: 0.4;
+}
+.word,
+.target {
+  display: flex;
+  gap: 9px;
+}
+.word .letter-tile {
+  position: relative;
+  touch-action: none;
+}
+.word .letter-tile::after {
+  content: '';
+  position: absolute;
+  inset: -6px;
+  border: 3px solid var(--text);
+  border-radius: calc(var(--tile) * 0.29);
+  opacity: 0;
+  scale: 0.92;
+  transition:
+    opacity 0.09s,
+    scale var(--quick-time) var(--quick);
+}
+.word .selected::after {
+  opacity: 1;
+  scale: 1;
+}
+.down {
+  width: 24px;
+  fill: none;
+  stroke: var(--text);
+  stroke-width: 3;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  opacity: 0.4;
+}
+.target {
+  --full: var(--tile);
+}
+.target .slot {
+  width: calc(var(--full) * 0.76);
+  height: calc(var(--full) * 0.76);
+  border-color: color-mix(in srgb, var(--right) 50%, transparent);
+  border-radius: calc(var(--full) * 0.175);
+  color: var(--right);
+  font-size: calc(var(--full) * 0.39);
+  font-weight: 800;
+  line-height: 1;
+}
+.steps {
+  color: var(--quiet);
+  font-size: 0.9rem;
+}
+
+/* Blitz */
+.definition {
+  justify-self: start;
+  max-width: 100%;
+  padding: 0 18px;
+  font-size: clamp(1.6rem, min(10cqw, 16cqh), 2.7rem);
+  line-height: 1.14;
+  text-wrap: balance;
+}
+.options-list {
+  display: grid;
+  gap: 11px;
+  padding: 0 10px;
+}
+.option {
+  --color: var(--raised);
+  --on: var(--text);
+  --lip: 4px;
+  position: relative;
+  height: clamp(50px, 8.5dvh, var(--option));
+  padding-inline: 44px;
+  border-radius: 20px;
+  font-size: 1.4rem;
+  font-weight: 800;
+  line-height: 1;
+  touch-action: none;
+}
+.option kbd {
+  position: absolute;
+  left: 20px;
+  top: 50%;
+  translate: 0 -50%;
+  font: 700 0.95rem/1 var(--round);
+  opacity: 0.5;
+}
+.option.right {
+  --color: var(--sage);
+  --on: var(--ink);
+  padding-block: 4px 0;
+  box-shadow: inset 0 4px rgb(0 0 0 / 0.2);
+}
+.option.wrong {
+  padding: 0 44px;
+  background: none;
+  color: var(--wrong);
+  box-shadow: inset 0 0 0 2.5px color-mix(in srgb, var(--wrong) 50%, transparent);
+}
+.option.passed {
+  opacity: 0.45;
+}
+/* The numbers are for people with a keyboard. */
+@media not ((hover: hover) and (pointer: fine)) {
+  .option kbd {
+    display: none;
+  }
+}
+
+/* Fuse */
+.fuse-board {
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: clamp(8px, 7cqh, 38px);
+  height: 100cqh;
+}
+.bomb {
+  --color: var(--coral);
+  --on: var(--ink);
+  --lip: 6px;
+  min-width: 168px;
+  padding: 12px 34px 18px;
+  border-radius: 36px;
+  font-size: clamp(2.6rem, 24cqh, 4.6rem);
+  font-weight: 900;
+  line-height: 1.1;
+  text-align: center;
+}
+.typed {
+  display: grid;
+  place-items: center;
+  grid-auto-flow: column;
+  height: 46px;
+  /* Long words get smaller instead of running off the screen. */
+  font-size: min(2.4rem, (100cqw - 24px) / var(--length, 1) * 1.35);
+  font-weight: 800;
+  line-height: 1;
+  white-space: nowrap;
+}
+.typed mark {
+  background: none;
+  color: var(--found);
+}
+.last-turn {
+  min-height: 1.4em;
+  color: var(--quiet);
+  font-size: 0.9rem;
+}
+
+/* The game's colour fills the screen while everyone gets ready. */
+.countdown,
+.handoff {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  display: grid;
+  grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr);
+  padding: var(--above) var(--beside) var(--below);
+  background: var(--color);
+  color: var(--on);
+}
+.countdown {
+  view-transition-name: face;
+}
+.handoff {
+  position: relative;
+  height: 100%;
+  --tile-color: var(--on);
+  --tile-text: var(--color);
+}
+.above {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 20px 0 8px;
+}
+.above b {
+  font-size: 1.05rem;
+}
+.number {
+  display: grid;
+  place-items: center;
+  min-height: 0;
+  font-size: min(20rem, 44dvh, 82vw);
+  line-height: 1;
+}
+.number > * {
+  grid-area: 1 / 1;
+}
+.at-3 {
+  rotate: -9deg;
+}
+.at-2 {
+  rotate: 7deg;
+}
+/* The asterisk sits high in the font. */
+.number [data-glyph='*'] {
+  translate: 0 0.2em;
+}
+.countdown .words,
+.handoff .words {
+  padding: 0 22px 26px;
+}
+.countdown .words b,
+.handoff .words b {
+  font-size: 1.2rem;
+}
+.countdown .words p {
+  margin-top: 2px;
+  max-width: 15em;
+  font-size: clamp(1.9rem, 10.4vw, 2.6rem);
+  line-height: 1.08;
+  text-wrap: balance;
+}
+.handoff h1 {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  padding-bottom: 0.1em;
+  font-size: clamp(2.6rem, 15vw, 4rem);
+  line-height: 1.1;
+}
+.handoff .button {
+  --color: var(--tile-color);
+  --on: var(--tile-text);
+  margin-top: 22px;
+}
+
+/* Wide screens: the words on the left, the number on the right. */
+@media (min-width: 900px), (min-width: 560px) and (max-height: 500px) {
+  .countdown,
+  .handoff {
+    grid-template: auto minmax(0, 1fr) / 1fr 1fr;
+  }
+  .above {
+    grid-column: 1 / -1;
+  }
+  .number {
+    grid-area: 2 / 2;
+    font-size: min(34rem, 78dvh, 40vw);
+    margin-top: -44px;
+  }
+  .countdown .words,
+  .handoff .words {
+    grid-area: 2 / 1;
+    align-self: end;
+    padding: 0 0 clamp(20px, 7vh, 72px) clamp(24px, 5vw, 72px);
+  }
+  .countdown .words p {
+    font-size: clamp(2rem, 4.6vw, 4.2rem);
+  }
+  .handoff h1 {
+    font-size: clamp(3rem, 7vw, 6rem);
+  }
+  .handoff .button {
+    max-width: 420px;
+  }
+}
+@media (min-width: 900px) {
+  .above {
+    padding: 24px 40px 0 24px;
+  }
+  /* The way out stays in the corner of the window, and leaves its place to the name of the game. */
+  .match-bar .close {
+    position: absolute;
+    top: 24px;
+    left: 24px;
+  }
+  .match-bar .display {
+    display: block;
+    padding-left: 6px;
+    font-size: 2.1rem;
+    line-height: 1.35;
+  }
+  .play {
+    padding-top: 14px;
+  }
+}
+
+/* A phone on its side: the board next to the controls. */
+@media (max-height: 500px) and (min-width: 560px) {
+  .play {
+    grid-template: auto auto auto minmax(0, 1fr) / minmax(0, 1fr) minmax(0, 1fr);
+    --key: clamp(30px, 11dvh, 44px);
+    gap: 4px 12px;
+    max-width: calc(940px + 2 * var(--beside));
+  }
+  .play > :is(.match-bar, .race-strip, .turn-strip, .notices) {
+    grid-column: 2;
+  }
+  .play > .board {
+    grid-area: 1 / 1 / -1 / 2;
+    padding-top: 6px;
+  }
+  .play > .controls {
+    grid-column: 2;
+    align-self: end;
+  }
+  .options-list {
+    grid-template-columns: 1fr 1fr;
+  }
+}

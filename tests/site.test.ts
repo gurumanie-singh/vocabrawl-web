@@ -1,0 +1,90 @@
+// What gets published: a page for every address, and none of the safety rules loosened.
+
+import { readdirSync, readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { build } from 'vite';
+import { beforeAll, describe, expect, test } from 'vitest';
+import { ROUTES, SITE } from '../src/site.ts';
+
+const root = fileURLToPath(new URL('..', import.meta.url));
+const read = (name: string) => readFileSync(new URL(`../${name}`, import.meta.url), 'utf8');
+const files = new Map<string, string>();
+
+beforeAll(async () => {
+  const result = await build({ root, logLevel: 'silent', build: { write: false } });
+  for (const { output } of [result].flat() as { output: { fileName: string; source?: string | Uint8Array; code?: string }[] }[]) {
+    for (const file of output) files.set(file.fileName, file.code ?? String(file.source));
+  }
+});
+
+const pages = () => ROUTES.map((route) => [route, files.get(route === 'home' ? 'index.html' : `${route}/index.html`)!] as const);
+
+describe('every page', () => {
+  test('exists, with a title, description and address of its own', () => {
+    const seen = new Set<string>();
+    for (const [route, page] of pages()) {
+      expect(page, route).toContain('<div id="app"></div>');
+      for (const part of [/<title>(.+)<\/title>/, /<meta name="description" content="(.+)" \/>/, /<link rel="canonical" href="(.+)" \/>/]) {
+        const text = part.exec(page)?.[1] ?? '';
+        expect(text, route).not.toBe('');
+        expect(seen.has(text), text).toBe(false);
+        seen.add(text);
+      }
+      expect(page).toContain(`<link rel="canonical" href="${SITE}${route === 'home' ? '' : `${route}/`}" />`);
+      expect(page).not.toContain('<!--page-->');
+    }
+  });
+
+  test('finds its files from the folder it’s in', () => {
+    const published = new Set([...files.keys(), ...readdirSync(new URL('../public', import.meta.url))]);
+    for (const [route, page] of pages()) {
+      const up = route === 'home' ? './' : '../';
+      expect(page).toContain(`data-root="${up}"`);
+      const links = [...page.matchAll(/(?:href|src)="(?!https:)([^"]+)"/g)].map(([, link]) => link!);
+      expect(links.length).toBeGreaterThan(6);
+      for (const link of links) {
+        expect(link.startsWith(up), `${route}: ${link}`).toBe(true);
+        expect(published.has(link.slice(up.length)), `${route}: ${link}`).toBe(true);
+      }
+    }
+  });
+
+  test('may only use its own files', () => {
+    for (const [route, page] of pages()) {
+      const policy = /http-equiv="Content-Security-Policy" content="([^"]+)"/.exec(page)?.[1] ?? '';
+      expect(policy, route).toContain("default-src 'none'");
+      expect(policy).toContain("trusted-types 'none'");
+      expect(policy).not.toMatch(/unsafe|\*|https?:|data:|blob:/);
+      // The policy has to come before anything it's meant to stop.
+      expect(page.indexOf('Content-Security-Policy')).toBeLessThan(page.search(/<(script|link|style)/));
+      expect(page).not.toMatch(/<style|\sstyle="|\son\w+="|<script(?![^>]*\ssrc=)/);
+    }
+  });
+});
+
+test('the code never turns text into HTML', () => {
+  const walk = (folder: string): string[] => readdirSync(new URL(`../${folder}`, import.meta.url), { withFileTypes: true })
+    .flatMap((entry) => (entry.isDirectory() ? walk(`${folder}/${entry.name}`) : [`${folder}/${entry.name}`]));
+  for (const name of walk('src').filter((file) => file.endsWith('.ts'))) {
+    expect(read(name), name).not.toMatch(/innerHTML|outerHTML|insertAdjacentHTML|document\.write|\beval\(|new Function|DOMParser/);
+  }
+});
+
+test('the address is the same everywhere', () => {
+  const { hostname } = new URL(SITE);
+  expect(read('public/CNAME').trim()).toBe(hostname);
+  expect(read('public/robots.txt')).toContain(`Sitemap: ${SITE}sitemap.xml`);
+  const listed = [...files.get('sitemap.xml')!.matchAll(/<loc>(.+)<\/loc>/g)].map(([, address]) => address);
+  expect(listed).toEqual(ROUTES.filter((route) => route !== 'you').map((route) => (route === 'home' ? SITE : `${SITE}${route}/`)));
+});
+
+test('publishing only runs steps that can’t change underneath it', () => {
+  const workflow = read('.github/workflows/deploy.yml');
+  const actions = [...workflow.matchAll(/uses: (\S+)/g)].map(([, action]) => action!);
+  expect(actions.length).toBeGreaterThan(3);
+  for (const action of actions) expect(action).toMatch(/^actions\/[\w-]+@[0-9a-f]{40}$/);
+  expect(workflow).toMatch(/^permissions: \{\}$/m);
+  expect(workflow).toContain('persist-credentials: false');
+  expect(workflow).toContain('npm ci --ignore-scripts');
+  expect(workflow).not.toMatch(/secrets\.|pull_request_target/);
+});

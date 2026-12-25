@@ -1,0 +1,273 @@
+.home {
+  --gap: 12px;
+  /* Fills the screen on most phones, and scrolls on small ones. */
+  --tile: clamp(84px, (100svh - 191px) / 5.42, 150px);
+  max-width: 560px;
+  min-height: 100dvh;
+  margin: 0 auto;
+  padding: var(--above) calc(16px + var(--beside)) var(--below);
+  display: flex;
+  flex-direction: column;
+}
+.home header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 14px 4px 12px;
+}
+.home h1 {
+  font-size: 2.4rem;
+  line-height: 1;
+}
+.home header p {
+  margin-top: 5px;
+  color: var(--quiet);
+  font-size: min(0.9rem, 3.7vw);
+}
+.you {
+  border-radius: 14px;
+  text-decoration: none;
+}
+.you .avatar {
+  --size: 44px;
+}
+.you:active {
+  scale: 0.95;
+}
+
+.tiles {
+  display: grid;
+  gap: var(--gap);
+  grid-template: calc(var(--tile) * 1.42) repeat(4, var(--tile)) / 1fr 1fr;
+}
+.game-tile {
+  --lip: 4px;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  align-items: flex-start;
+  min-width: 0;
+  padding-inline: 15px;
+  border-radius: 24px;
+  text-decoration: none;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+/* Brawl on top, and the seventh game across the last row. */
+.game-tile:is(:first-child, :last-child) {
+  grid-column: span 2;
+}
+.game-tile .name {
+  position: relative;
+  padding-bottom: 12px;
+  /* Names take the same share of a tile on every phone. */
+  font-size: clamp(1.3rem, 7vw, 1.9rem);
+  line-height: 1;
+}
+.game-tile .rule {
+  display: none;
+  position: relative;
+  padding-bottom: 12px;
+  font-size: 0.85rem;
+  font-weight: 700;
+  line-height: 1.25;
+  text-wrap: balance;
+}
+.game-tile[data-game='brawl'] {
+  padding-inline: 18px;
+  border-radius: 26px;
+}
+.game-tile[data-game='brawl'] .name {
+  padding-bottom: 4px;
+  font-size: calc(var(--tile) * 0.43);
+}
+.game-tile[data-game='brawl'] .rule {
+  display: block;
+  font-size: min(0.85rem, 3.5vw);
+}
+
+/* The drawings. Two of them are the whole face of the tile. */
+.art-box {
+  position: absolute;
+  inset: 0 0 var(--lip, 0px);
+  border-radius: inherit;
+  overflow: hidden;
+  container-type: size;
+}
+.game-tile:active .art-box {
+  inset: var(--lip) 0 0;
+}
+.art {
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+.art .stroke,
+.art .square,
+.art .ray {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.art .fixed {
+  vector-effect: non-scaling-stroke;
+}
+[data-game='brawl'] .art .fixed {
+  stroke-width: 7.8cqh;
+}
+[data-game='duel'] .art .fixed {
+  stroke-width: 6cqh;
+}
+.art .square {
+  stroke-width: 3;
+}
+.art .square.filled,
+.art .ink {
+  fill: var(--ink);
+}
+.art .ray {
+  stroke: var(--mustard);
+  stroke-width: 4.5;
+}
+.art .mustard:not(.stroke) {
+  fill: var(--mustard);
+}
+.art .stroke.mustard {
+  stroke: var(--mustard);
+}
+.art .sage {
+  fill: var(--sage);
+}
+.art .coral {
+  fill: var(--coral);
+}
+.art .dot {
+  fill: rgb(249 236 217 / 0.32);
+}
+.art .letter {
+  fill: var(--ink);
+  font: 900 25px var(--round);
+  text-anchor: middle;
+}
+
+.home footer {
+  display: flex;
+  gap: 24px;
+  padding: 6px 4px 10px;
+  margin-top: auto;
+}
+.home footer a {
+  padding: 10px 0;
+  color: var(--quiet);
+  font-size: 0.9rem;
+  font-weight: 700;
+  text-decoration: none;
+}
+@media (hover: hover) {
+  .home footer a:hover {
+    color: var(--text);
+  }
+}
+
+/* The tiles drop into place on a first visit. */
+.landing .game-tile {
+  animation: land var(--settle-time) var(--settle) backwards;
+  animation-delay: calc(var(--order) * 45ms + 60ms);
+}
+.landing .game-tile:nth-child(odd) {
+  --lean: -4deg;
+}
+@keyframes land {
+  from {
+    opacity: 0;
+    translate: 0 -44px;
+    rotate: var(--lean, 4deg);
+  }
+}
+
+/* The tile that opens, or that a page closes into. */
+.morphing {
+  view-transition-name: face;
+}
+.morphing .name {
+  view-transition-name: name;
+}
+.morphing .art-box {
+  view-transition-name: art;
+}
+
+/* Tablets and computers: three by three, with Brawl taking two. */
+@media (min-width: 720px) {
+  .home {
+    --gap: 16px;
+    --tile: clamp(132px, (100svh - 212px) / 3, 300px);
+    max-width: 1240px;
+    padding-inline: calc(clamp(24px, 4vw, 56px) + var(--beside));
+  }
+  .home header {
+    padding: 26px 4px 20px;
+  }
+  .home h1 {
+    font-size: clamp(3rem, 5vw, 4rem);
+  }
+  .home header > div {
+    display: flex;
+    align-items: baseline;
+    gap: 22px;
+  }
+  .home header p {
+    margin: 0;
+    font-size: 1.1rem;
+  }
+  .you .avatar {
+    --size: 54px;
+  }
+  .tiles {
+    grid-template: repeat(3, var(--tile)) / repeat(3, 1fr);
+  }
+  .game-tile {
+    padding-inline: 22px;
+  }
+  .game-tile:last-child {
+    grid-column: auto;
+  }
+  .game-tile .name {
+    padding-bottom: 5px;
+    font-size: clamp(1.9rem, 3.4vw, 2.7rem);
+  }
+  /* Always two lines tall, so the names line up. */
+  .game-tile .rule {
+    display: block;
+    min-height: calc(2.5em + 12px);
+    font-size: 0.98rem;
+  }
+  .game-tile[data-game='brawl'] {
+    padding-inline: 26px;
+  }
+  .game-tile[data-game='brawl'] .name {
+    padding-bottom: 6px;
+    font-size: clamp(3.4rem, 7vw, 5.4rem);
+  }
+  .game-tile[data-game='brawl'] .rule {
+    min-height: 0;
+    padding-bottom: 20px;
+    font-size: 1.1rem;
+  }
+  /* The border between the two colours moves over, to leave room for the words. */
+  .game-tile[data-game='duel'] .art > g {
+    translate: 20px 0;
+  }
+  .game-tile[data-game='duel'] .rule {
+    max-width: 66%;
+  }
+  /* Room for two lines of text underneath. */
+  .game-tile:not([data-game='brawl'], [data-game='duel']) .art-box {
+    bottom: 14%;
+    right: 4px;
+  }
+}

@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://vocabrawl.forfriendsake.com/sitemap.xml

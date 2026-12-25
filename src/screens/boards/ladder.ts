@@ -1,0 +1,99 @@
+import { LadderGame } from '../../games/ladder.ts';
+import type { Room, Round } from '../../match/room.ts';
+import { LadderPlay } from '../../play/ladder.ts';
+import { h, setText, svg } from '../../ui/dom.ts';
+import { Keyboard } from '../../ui/keyboard.ts';
+import { move, replace, shake } from '../../ui/motion.ts';
+import { GameBoard, typeKey } from './board.ts';
+
+/** Where you've been, where you are, and where you're going. */
+class Rungs {
+  private readonly past = h('div', { class: 'past' });
+  private readonly letters: HTMLButtonElement[];
+  private readonly word: HTMLElement;
+  private readonly steps = h('p', { class: 'steps' });
+  readonly el: HTMLElement;
+
+  constructor(private readonly play: LadderPlay, onPick: (position: number) => void) {
+    const target = play.game.current?.target ?? '';
+    this.letters = Array.from({ length: LadderGame.LETTERS }, (_, index) => h('button', {
+      type: 'button', class: 'letter-tile',
+      onpointerdown: (event: PointerEvent) => {
+        event.preventDefault();
+        if (event.button <= 0) onPick(index);
+      },
+      onclick: (event: MouseEvent) => event.detail === 0 && onPick(index),
+    }));
+    this.word = h('div', { class: 'word' }, ...this.letters);
+    this.el = h('div', { class: 'rungs' }, this.past, this.word,
+      svg('svg', { class: 'down', viewBox: '0 0 24 24', 'aria-hidden': 'true' }, svg('path', { d: 'M12 4v15m-6-6 6 6 6-6' })),
+      h('div', { class: 'target', role: 'img', 'aria-label': `Get to ${target}` }, ...[...target].map((letter) => h('span', { class: 'slot' }, letter))),
+      this.steps);
+  }
+
+  draw(): void {
+    const { game, selected } = this.play;
+    const target = game.current?.target ?? '';
+    const past = game.chain.slice(0, -1).slice(-2);
+    if (this.past.textContent !== past.join('')) this.past.replaceChildren(...past.map((word) => h('span', {}, word)));
+    this.letters.forEach((tile, index) => {
+      const letter = game.word[index] ?? '';
+      if (tile.textContent !== '' && tile.textContent !== letter) {
+        // A letter that has just changed gives a small hop.
+        move(tile, [{ translate: '0 0' }, { translate: '0 -10px', offset: 0.3 }, { translate: '0 0' }], { duration: 340, easing: 'ease-out' });
+      }
+      setText(tile, letter);
+      tile.classList.toggle('sage', letter === target[index]);
+      tile.classList.toggle('selected', index === selected);
+      tile.setAttribute('aria-pressed', String(index === selected));
+    });
+    const par = game.current?.par ?? 0;
+    setText(this.steps, game.stepsTaken === 0 ? `Can be done in ${par}` : `${game.stepsTaken} of ${par} steps`);
+  }
+
+  shake(): void {
+    shake(this.word);
+  }
+}
+
+export class LadderBoard extends GameBoard<LadderPlay> {
+  private readonly actions = {
+    letter: (letter: string) => this.act(() => this.play.type(letter)),
+    delete: () => this.act(() => this.play.undo()),
+  };
+  private readonly keyboard = new Keyboard(this.actions);
+  private readonly stack = h('div', { class: 'stack' });
+  private rungs: Rungs | undefined;
+  private shown = -1;
+  private refusals = 0;
+
+  constructor(room: Room, round: Round) {
+    super(room, round, new LadderPlay(room, round));
+    const tool = (name: string, action: () => void) =>
+      h('button', { type: 'button', class: 'tool small', onclick: () => this.act(action) }, name);
+    this.build([this.stack], [h('div', { class: 'tools' }, tool('Undo', () => this.play.undo()), tool('Skip', () => this.play.skip())), this.keyboard.el]);
+    this.update();
+  }
+
+  protected draw(): void {
+    const { game, refusals } = this.play;
+    if (game.index !== this.shown && game.current) {
+      this.shown = game.index;
+      const next = new Rungs(this.play, (position) => this.act(() => this.play.select(position)));
+      next.draw();
+      if (this.rungs) replace(this.rungs.el, next.el, this.stack, '0 -28px', '0 36px');
+      else this.stack.append(next.el);
+      this.rungs = next;
+    }
+    this.rungs!.draw();
+    if (refusals > this.refusals) this.rungs!.shake();
+    this.refusals = refusals;
+  }
+
+  key(key: string): boolean {
+    if (key === 'ArrowLeft') this.act(() => this.play.select(this.play.selected - 1));
+    else if (key === 'ArrowRight') this.act(() => this.play.select(this.play.selected + 1));
+    else return typeKey(key, this.keyboard, this.actions);
+    return true;
+  }
+}

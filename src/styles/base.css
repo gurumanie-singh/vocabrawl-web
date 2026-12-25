@@ -1,0 +1,397 @@
+@font-face {
+  font-family: 'DM Serif Display';
+  src: url('@fontsource/dm-serif-display/files/dm-serif-display-latin-400-normal.woff2') format('woff2');
+  font-display: swap;
+}
+@font-face {
+  font-family: Nunito;
+  src: url('@fontsource-variable/nunito/files/nunito-latin-wght-normal.woff2') format('woff2');
+  font-weight: 200 1000;
+  font-display: swap;
+}
+
+:root {
+  /* The colours of the app's icon. The same in light and dark, like enamel. */
+  --ink: #141415;
+  --cream: #f9ecd9;
+  --sage: #7da673;
+  --mustard: #dda842;
+  --coral: #de5650;
+
+  /* Behind everything, then panels, then keys and loose letters. */
+  --ground: #f9ecd9;
+  --surface: #efe0c8;
+  --raised: #fffbf4;
+  /* The palest tile, a step away from the ground in either mode. */
+  --paper: #fffbf4;
+  /* The outline of a place where a tile can go. */
+  --slot: #d8c6a9;
+  --coal: #2b2b2d;
+  --text: #141415;
+  --quiet: rgb(20 20 21 / 0.64);
+  --faint: rgb(20 20 21 / 0.14);
+  /* Letters and outlines, tuned to stay readable on the ground. */
+  --wrong: #c5423d;
+  --right: #4f7d46;
+  --found: #a36c0c;
+
+  --round: Nunito, ui-rounded, system-ui, sans-serif;
+  --display: 'DM Serif Display', Georgia, serif;
+
+  /* Springs, worked out from the app's own. */
+  --settle: linear(0, 0.007 1.3%, 0.032 2.8%, 0.071 4.3%, 0.121 5.8%, 0.245 8.8%, 0.514 14.5%, 0.636 17.3%, 0.746 20%, 0.832 22.5%, 0.904 25%, 0.962 27.5%, 1.011 30.3%, 1.046 33%, 1.076 37.3%, 1.083 42.3%, 1.072 47.8%, 1.018 62.5%, 1.001 70.5%, 0.993 82.5%, 1);
+  --settle-time: 554ms;
+  --quick: linear(0, 0.006 1.5%, 0.026 3.3%, 0.057 5%, 0.104 7%, 0.202 10.5%, 0.526 21%, 0.622 24.5%, 0.706 28%, 0.772 31.3%, 0.829 34.5%, 0.878 38%, 0.918 41.5%, 0.952 45.5%, 0.979 50%, 0.998 54.8%, 1.009 60.3%, 1.015 73.3%, 1);
+  --quick-time: 310ms;
+  --drop: linear(0, 0.008 1.3%, 0.03 2.5%, 0.072 4%, 0.128 5.5%, 0.253 8.3%, 0.538 13.8%, 0.66 16.3%, 0.771 18.8%, 0.866 21.3%, 0.937 23.5%, 1 26%, 1.046 28.5%, 1.078 31%, 1.103 35%, 1.104 39.8%, 1.088 44%, 1.018 57.8%, 0.992 68%, 0.989 77%, 1);
+  --drop-time: 822ms;
+  --tilt: linear(0, 0.01 1%, 0.037 2%, 0.08 3%, 0.152 4.3%, 0.22 5.3%, 0.315 6.5%, 0.647 10.5%, 0.785 12.3%, 0.909 14%, 1.015 15.8%, 1.1 17.5%, 1.155 19%, 1.195 20.5%, 1.223 22.3%, 1.234 24.5%, 1.215 27.3%, 1.178 29.8%, 1.059 36%, 1.007 39.3%, 0.968 42.8%, 0.949 46.3%, 0.95 51.5%, 0.998 63.2%, 1.011 69.8%, 0.998 92%, 1);
+  --tilt-time: 772ms;
+
+  --above: env(safe-area-inset-top, 0px);
+  --below: env(safe-area-inset-bottom, 0px);
+  --beside: max(env(safe-area-inset-left, 0px), env(safe-area-inset-right, 0px));
+
+  color-scheme: light;
+}
+
+/* Older browsers get one plain curve with a little give. */
+@supports not (transition-timing-function: linear(0, 1)) {
+  :root {
+    --settle: cubic-bezier(0.3, 1.4, 0.5, 1);
+    --quick: cubic-bezier(0.3, 1.1, 0.5, 1);
+    --drop: cubic-bezier(0.3, 1.4, 0.5, 1);
+    --tilt: cubic-bezier(0.3, 1.8, 0.5, 1);
+  }
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) {
+    --ground: #141415;
+    --surface: #232325;
+    --raised: #383739;
+    --paper: #f9ecd9;
+    --slot: #4a494b;
+    --coal: #383739;
+    --text: #f9ecd9;
+    --quiet: rgb(249 236 217 / 0.64);
+    --faint: rgb(249 236 217 / 0.14);
+    --wrong: #e2625c;
+    --right: #8fb985;
+    --found: #dda842;
+    color-scheme: dark;
+  }
+}
+/* The same again, for people who chose it here. */
+:root[data-theme='dark'] {
+  --ground: #141415;
+  --surface: #232325;
+  --raised: #383739;
+  --paper: #f9ecd9;
+  --slot: #4a494b;
+  --coal: #383739;
+  --text: #f9ecd9;
+  --quiet: rgb(249 236 217 / 0.64);
+  --faint: rgb(249 236 217 / 0.14);
+  --wrong: #e2625c;
+  --right: #8fb985;
+  --found: #dda842;
+  color-scheme: dark;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+html {
+  background: var(--ground);
+  color: var(--text);
+  font: 600 1rem/1.4 var(--round);
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+  -webkit-tap-highlight-color: transparent;
+  -webkit-font-smoothing: antialiased;
+  touch-action: manipulation;
+  overscroll-behavior: none;
+}
+body {
+  min-height: 100dvh;
+}
+button,
+input {
+  font: inherit;
+  color: inherit;
+}
+button {
+  border: 0;
+  background: none;
+  cursor: pointer;
+  -webkit-user-select: none;
+  user-select: none;
+}
+b,
+h2 {
+  font-weight: 800;
+}
+a {
+  color: inherit;
+  text-underline-offset: 0.2em;
+  text-decoration-thickness: 2px;
+}
+ol,
+ul {
+  list-style: none;
+}
+svg {
+  display: block;
+}
+[hidden] {
+  display: none !important;
+}
+:focus-visible {
+  outline: 3px solid var(--text);
+  outline-offset: 3px;
+}
+/* Where screen readers land on a new page. There's nothing to press. */
+h1:focus {
+  outline: none;
+}
+.display {
+  font-family: var(--display);
+  font-weight: 400;
+  letter-spacing: -0.005em;
+}
+.sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+noscript {
+  display: block;
+  padding: 24px;
+}
+
+/* Each game's colour. */
+[data-game] {
+  --color: var(--mustard);
+  --on: var(--ink);
+}
+:is([data-game='brawl'], [data-game='ladder']) {
+  --color: var(--sage);
+}
+:is([data-game='duel'], [data-game='fuse']) {
+  --color: var(--coral);
+}
+[data-game='scramble'] {
+  --color: var(--paper);
+}
+[data-game='grid'] {
+  --color: var(--coal);
+  --on: var(--cream);
+}
+
+/* Players' colours. The last one stands out from the ground, whether that's dark or light. */
+[data-tone] {
+  --color: var(--mustard);
+  --on: var(--ink);
+}
+[data-tone='1'] {
+  --color: var(--sage);
+}
+[data-tone='2'] {
+  --color: var(--coral);
+}
+[data-tone='3'] {
+  --color: var(--text);
+  --on: var(--ground);
+}
+
+/* A solid tile with a slightly thicker lower edge, like the ones on the icon. */
+.button,
+.tool,
+.option,
+.game-tile,
+.avatar,
+.letter-tile,
+.bomb {
+  background: var(--color);
+  color: var(--on);
+  padding-bottom: var(--lip);
+  box-shadow:
+    inset 0 1px rgb(255 255 255 / 0.26),
+    inset 0 calc(-1 * var(--lip)) rgb(0 0 0 / 0.2);
+}
+/* Pressed, it sinks until the edge is gone. */
+:is(.button, .tool, .option, .game-tile, .letter-tile.loose):active {
+  padding-block: var(--lip) 0;
+  box-shadow: inset 0 var(--lip) rgb(0 0 0 / 0.2);
+}
+
+.button {
+  --color: var(--text);
+  --on: var(--ground);
+  --lip: 4px;
+  width: 100%;
+  height: 58px;
+  padding-inline: 12px;
+  border-radius: 20px;
+  font-size: 1.2rem;
+  font-weight: 800;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* Pushed flat: nothing to press yet. */
+.button:disabled {
+  background: var(--surface);
+  color: var(--quiet);
+  box-shadow: none;
+  cursor: default;
+}
+.quiet-button,
+.text-button {
+  min-height: 48px;
+  color: var(--quiet);
+  font-weight: 700;
+}
+.quiet-button {
+  width: 100%;
+}
+@media (hover: hover) {
+  :is(.quiet-button, .text-button, .close):hover {
+    color: var(--text);
+  }
+}
+
+.close {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 14px;
+}
+.close svg {
+  width: 26px;
+  fill: none;
+  stroke: currentcolor;
+  stroke-width: 2.8;
+  stroke-linecap: round;
+}
+.close:active {
+  scale: 0.9;
+}
+
+.avatar {
+  --size: 34px;
+  --lip: max(1.5px, var(--size) * 0.05);
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: var(--size);
+  height: var(--size);
+  border-radius: calc(var(--size) * 0.29);
+  font: 400 calc(var(--size) * 0.66) / 1 var(--display);
+  -webkit-user-select: none;
+  user-select: none;
+}
+/* Marks sit at very different heights in the font. */
+.avatar > span {
+  translate: 0 -0.05em;
+}
+.avatar[data-glyph='*'] > span {
+  translate: 0 0.2em;
+}
+
+/* A few choices side by side. */
+.choices {
+  position: relative;
+  display: flex;
+  gap: 6px;
+}
+.choices label {
+  position: relative;
+  flex: 1 1 0;
+  min-width: 42px;
+  cursor: pointer;
+}
+.choices.compact label {
+  flex: none;
+}
+.choices label > span {
+  display: grid;
+  place-items: center;
+  height: 42px;
+  padding: 0 8px;
+  border-radius: 13px;
+  font-size: 0.95rem;
+  font-weight: 700;
+  white-space: nowrap;
+  transition: color 0.15s;
+}
+.choices label::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -2;
+  border-radius: 13px;
+  background: var(--raised);
+}
+.choices .highlight {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: -1;
+  width: var(--w, 0);
+  height: 100%;
+  border-radius: 13px;
+  background: var(--text);
+  translate: var(--x, 0) 0;
+  transition:
+    translate var(--quick-time) var(--quick),
+    width var(--quick-time) var(--quick);
+}
+.choices {
+  isolation: isolate;
+}
+.choices :checked + span {
+  color: var(--ground);
+}
+.choices :focus-visible + span {
+  outline: 3px solid var(--text);
+  outline-offset: 2px;
+}
+
+/* Moving between pages: a tile grows into the page it opens. */
+::view-transition {
+  pointer-events: none;
+}
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 0.2s;
+}
+::view-transition-group(face),
+::view-transition-group(name),
+::view-transition-group(art) {
+  animation-duration: 0.42s;
+  animation-timing-function: cubic-bezier(0.3, 1, 0.4, 1);
+}
+::view-transition-old(face),
+::view-transition-new(face) {
+  width: 100%;
+  height: 100%;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}

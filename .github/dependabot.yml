@@ -1,0 +1,22 @@
+# One pull request a month for each kind of update. Fixes for known holes don't wait for that.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: monthly
+    # Bad releases are usually caught within days, so new versions wait a week first.
+    cooldown:
+      default-days: 7
+    groups:
+      tools:
+        patterns: ['*']
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    cooldown:
+      default-days: 7
+    groups:
+      actions:
+        patterns: ['*']

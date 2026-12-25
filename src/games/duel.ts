@@ -1,0 +1,157 @@
+import { EXACT, type Guess, isAllExact, type Mark, marksFor, MAX_GUESSES, type Progress, progress, WORD_LENGTH } from './game.ts';
+import { SeededRandom } from './random.ts';
+import type { TurnGame, TurnMove, TurnRejection } from './turns.ts';
+import type { WordBank } from '../words/bank.ts';
+import type { WordBook } from '../words/book.ts';
+
+export interface DuelGuess extends Guess {
+  player: string;
+  points: number;
+}
+
+export interface DuelRound {
+  answer: string;
+  guesses: DuelGuess[];
+  solver: string | null;
+}
+
+/**
+ * Duel: one hidden word, one shared board, take turns guessing.
+ *
+ * Points go to whoever reveals something new, plus a bonus for the final word.
+ */
+export class DuelGame implements TurnGame {
+  static readonly SOLVE_BONUS = 10;
+  static readonly EXACT_POINTS = 2;
+  static readonly PRESENT_POINTS = 1;
+  /** How long everyone sees the answer before the next word. */
+  static readonly REVEAL_PAUSE = 4;
+
+  readonly turnLength = 40;
+  readonly rounds: DuelRound[];
+  readonly scores = new Map<string, number>();
+  roundIndex = 0;
+  turnStartsAt = 0;
+  isOver: boolean;
+  private turn = 0;
+  private timeoutsInARow = 0;
+
+  constructor(readonly order: readonly string[], answers: readonly string[]) {
+    this.rounds = answers.map((answer) => ({ answer, guesses: [], solver: null }));
+    for (const player of order) this.scores.set(player, 0);
+    this.isOver = order.length < 2 || answers.length === 0;
+  }
+
+  /** One word per player, so everyone gets to open once. */
+  static deal(seed: number, players: readonly string[], bank: WordBank): DuelGame {
+    const random = new SeededRandom(seed, 'duel.answers');
+    const answers: string[] = [];
+    while (answers.length < Math.max(2, players.length)) {
+      const word = random.pick(bank.answers);
+      if (word === undefined) break;
+      if (!answers.includes(word)) answers.push(word);
+    }
+    return new DuelGame(players, answers);
+  }
+
+  get round(): DuelRound {
+    return this.rounds[Math.min(this.roundIndex, this.rounds.length - 1)]!;
+  }
+
+  /** The word that has just ended, while its answer is still on show. */
+  revealing(time: number): DuelRound | null {
+    if (this.isOver) return this.round;
+    const isPausing = this.roundIndex > 0 && time < this.turnStartsAt && this.round.guesses.length === 0;
+    return isPausing ? this.rounds[this.roundIndex - 1]! : null;
+  }
+
+  /** Each word is opened by the next player along. */
+  get currentPlayer(): string | null {
+    return this.isOver ? null : this.order[(this.roundIndex + this.turn) % this.order.length]!;
+  }
+
+  rejection(word: string, player: string, book: WordBook): TurnRejection | null {
+    if (this.currentPlayer !== player) return 'notYourTurn';
+    if (word.length !== WORD_LENGTH) return 'tooShort';
+    if (this.round.guesses.some((guess) => guess.word === word)) return 'alreadyUsed';
+    return word === this.round.answer || book.contains(word) ? null : 'notAWord';
+  }
+
+  apply(move: TurnMove): void {
+    if (this.isOver) return;
+    if (move.kind === 'stop') {
+      this.isOver = true;
+    } else if (move.player !== this.currentPlayer) {
+      return;
+    } else if (move.kind === 'word') {
+      if (move.word?.length === WORD_LENGTH) this.play(move.word, move.player, move.time);
+    } else {
+      this.timeoutsInARow += 1;
+      if (this.timeoutsInARow >= this.order.length * 2) this.endRound(null, move.time);
+      else this.passTurn(move.time);
+    }
+  }
+
+  private play(word: string, player: string, time: number): void {
+    const marks = marksFor(word, this.round.answer);
+    const points = DuelGame.points(word, marks, this.round.guesses);
+    this.round.guesses.push({ player, word, marks, points });
+    this.scores.set(player, (this.scores.get(player) ?? 0) + points);
+    this.timeoutsInARow = 0;
+    if (isAllExact(marks)) this.endRound(player, time);
+    else if (this.round.guesses.length >= MAX_GUESSES) this.endRound(null, time);
+    else this.passTurn(time);
+  }
+
+  private passTurn(time: number): void {
+    this.turn = (this.turn + 1) % this.order.length;
+    this.turnStartsAt = time;
+  }
+
+  private endRound(solver: string | null, time: number): void {
+    this.round.solver = solver;
+    this.timeoutsInARow = 0;
+    if (this.roundIndex + 1 >= this.rounds.length) {
+      this.isOver = true;
+      return;
+    }
+    this.roundIndex += 1;
+    this.turn = 0;
+    this.turnStartsAt = time + DuelGame.REVEAL_PAUSE;
+  }
+
+  /** Pays only for what this guess adds to what the board already showed. */
+  static points(word: string, marks: readonly Mark[], earlier: readonly Guess[]): number {
+    const exact = new Set<number>();
+    const known = new Map<string, number>();
+    for (const guess of earlier) {
+      guess.marks.forEach((mark, index) => mark === EXACT && exact.add(index));
+      for (const [letter, count] of found(guess.word, guess.marks)) known.set(letter, Math.max(known.get(letter) ?? 0, count));
+    }
+    let points = 0;
+    const newExact = new Map<string, number>();
+    marks.forEach((mark, index) => {
+      if (mark !== EXACT || exact.has(index)) return;
+      newExact.set(word[index]!, (newExact.get(word[index]!) ?? 0) + 1);
+      points += DuelGame.EXACT_POINTS;
+    });
+    for (const [letter, count] of found(word, marks)) {
+      points += Math.max(0, count - (known.get(letter) ?? 0) - (newExact.get(letter) ?? 0)) * DuelGame.PRESENT_POINTS;
+    }
+    return points + (isAllExact(marks) ? DuelGame.SOLVE_BONUS : 0);
+  }
+
+  progress(player: string): Progress {
+    const steps = this.rounds.filter((round) => round.solver === player).length;
+    return progress({ score: this.scores.get(player) ?? 0, steps, isSolved: steps > 0, isFinished: this.isOver });
+  }
+}
+
+/** How many of each letter a guess proved to be in the word. */
+function found(word: string, marks: readonly Mark[]): Map<string, number> {
+  const result = new Map<string, number>();
+  marks.forEach((mark, index) => {
+    if (mark) result.set(word[index]!, (result.get(word[index]!) ?? 0) + 1);
+  });
+  return result;
+}
