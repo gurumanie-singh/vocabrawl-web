@@ -14,6 +14,7 @@ import type { Screen } from './screens/screen.ts';
 import { SetupScreen } from './screens/setup.ts';
 import { YouScreen } from './screens/you.ts';
 import { isChoice, pageTitle, type Route } from './site.ts';
+import { forget } from './store/record.ts';
 import { arrive, morph } from './ui/motion.ts';
 import { tintBrowser } from './ui/theme.ts';
 import { loadBank } from './words/load.ts';
@@ -86,6 +87,8 @@ function tint(): void {
   if (screen) tintBrowser(screen.top);
 }
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change', tint);
+
+addEventListener('storage', (event) => forget(event.key));
 
 document.addEventListener('keydown', (event) => {
   if (event.ctrlKey || event.metaKey || event.altKey || event.isComposing) return;

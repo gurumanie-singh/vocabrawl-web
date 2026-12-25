@@ -105,4 +105,9 @@ export function update(change: Partial<PlayerRecord>): void {
   save(KEY, current);
 }
 
+/** Reads it again next time, because the site is open in another tab as well and something was saved there. */
+export function forget(key: string | null): void {
+  if (key === KEY || key === null) current = undefined;
+}
+
 export const resetResults = (): void => update({ totals: {}, streak: 0, bestStreak: 0, rating: STARTING_RATING });

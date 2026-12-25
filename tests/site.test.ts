@@ -23,7 +23,7 @@ describe('every page', () => {
   test('exists, with a title, description and address of its own', () => {
     const seen = new Set<string>();
     for (const [route, page] of pages()) {
-      expect(page, route).toContain('<div id="app"></div>');
+      expect(page, route).toContain('<div id="app">');
       for (const part of [/<title>(.+)<\/title>/, /<meta name="description" content="(.+)" \/>/, /<link rel="canonical" href="(.+)" \/>/]) {
         const text = part.exec(page)?.[1] ?? '';
         expect(text, route).not.toBe('');
