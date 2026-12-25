@@ -50,7 +50,7 @@ describe('every page', () => {
   });
 
   test('may only use its own files', () => {
-    for (const [route, page] of pages()) {
+    for (const [route, page] of [...pages(), ['404', files.get('404.html')!] as const]) {
       const policy = /http-equiv="Content-Security-Policy" content="([^"]+)"/.exec(page)?.[1] ?? '';
       expect(policy, route).toContain("default-src 'none'");
       expect(policy).toContain("trusted-types 'none'");
@@ -60,6 +60,14 @@ describe('every page', () => {
       expect(page).not.toMatch(/<style|\sstyle="|\son\w+="|<script(?![^>]*\ssrc=)/);
     }
   });
+});
+
+test('the page for a wrong address finds its files from anywhere', () => {
+  const page = files.get('404.html')!;
+  const links = [...page.matchAll(/(?:href|src)="([^"]+)"/g)].map(([, link]) => link!);
+  expect(links.length).toBeGreaterThan(3);
+  for (const link of links) expect(link).toMatch(/^\//);
+  expect(page).toContain('Not in the word list');
 });
 
 test('the code never turns text into HTML', () => {

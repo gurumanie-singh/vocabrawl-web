@@ -246,7 +246,7 @@
   .game-tile .name,
   .game-tile:last-child .name {
     padding-bottom: 5px;
-    font-size: clamp(1.9rem, 3.4vw, 2.7rem);
+    font-size: min(clamp(1.9rem, 3.4vw, 2.7rem), var(--tile) * 0.29);
   }
   /* Always two lines tall, so the names line up. */
   .game-tile .rule,
@@ -260,7 +260,7 @@
   }
   .game-tile[data-game='brawl'] .name {
     padding-bottom: 6px;
-    font-size: clamp(3.4rem, 7vw, 5.4rem);
+    font-size: min(7vw, 5.4rem, var(--tile) * 0.42);
   }
   .game-tile[data-game='brawl']:first-child .rule {
     min-height: 0;

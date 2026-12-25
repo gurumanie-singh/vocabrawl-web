@@ -1,4 +1,5 @@
 import './styles/base.css';
+import './styles/tiles.css';
 import './styles/home.css';
 import './styles/setup.css';
 import './styles/play.css';
@@ -97,6 +98,9 @@ document.addEventListener('keydown', (event) => {
   }
   if (screen?.key?.(event.key)) event.preventDefault();
 });
+
+// The address changes without loading a page, and the icon would be looked for in the wrong folder.
+for (const link of document.querySelectorAll<HTMLLinkElement>('link[rel*="icon"], link[rel="manifest"]')) link.setAttribute('href', link.href);
 
 open(router.current);
 // The words are fetched once the page is up, so they're there before anyone picks a game.

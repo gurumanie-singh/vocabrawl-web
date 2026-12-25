@@ -59,21 +59,22 @@ function pages(mode: string): Plugin {
     enforce: 'post',
     transformIndexHtml: { order: 'pre', handler: (html, { server }) => (server ? html.replace('<!--page-->', head('home')) : html) },
     generateBundle(_, bundle) {
-      const file = bundle['index.html'];
+      const { 'index.html': file, '404.html': missing } = bundle;
       if (file?.type !== 'asset') throw new Error('There is no page to copy');
       const page = String(file.source);
+      const locked = (html: string) => html.replace('<meta charset="utf-8" />', `<meta charset="utf-8" />\n    <meta http-equiv="Content-Security-Policy" content="${POLICY}" />`);
       if (isPreview(mode)) {
         file.source = page.replace('<!--page-->', PREVIEW_HEAD).replace('data-root="./"', 'data-root="./" data-pages="one"').replace(/\s*<link rel="manifest"[^>]*>/, '');
         return;
       }
       for (const route of ROUTES) {
-        const isHome = route === 'home';
-        const policy = `<meta http-equiv="Content-Security-Policy" content="${POLICY}" />`;
-        const source = page.replace('<meta charset="utf-8" />', `<meta charset="utf-8" />\n    ${policy}`).replace('<!--page-->', head(route));
-        if (isHome) file.source = source;
+        const source = locked(page).replace('<!--page-->', head(route));
+        if (route === 'home') file.source = source;
         // One folder down, so everything else is one folder up.
         else this.emitFile({ type: 'asset', fileName: `${route}/index.html`, source: source.replaceAll('"./', '"../') });
       }
+      // Shown for any wrong address, however many folders down it seems to be.
+      if (missing?.type === 'asset') missing.source = locked(String(missing.source)).replaceAll('"./', '"/');
       const listed = ROUTES.filter((route) => route !== 'you').map((route) => `  <url><loc>${addressOf(route)}</loc></url>`);
       this.emitFile({ type: 'asset', fileName: 'sitemap.xml', source: `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${listed.join('\n')}\n</urlset>\n` });
     },
@@ -85,6 +86,7 @@ export default defineConfig(({ mode }) => ({
   build: {
     target: ['chrome111', 'firefox121', 'safari16.4'], assetsInlineLimit: 0, modulePreload: { polyfill: false },
     outDir: isPreview(mode) ? 'dist-preview' : 'dist',
+    rolldownOptions: { input: isPreview(mode) ? ['index.html'] : ['index.html', '404.html'] },
   },
   plugins: [pages(mode)],
 }));

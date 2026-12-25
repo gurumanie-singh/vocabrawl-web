@@ -1,0 +1,33 @@
+/* For 404.html, which stands on its own. */
+@import './base.css';
+@import './tiles.css';
+
+.missing {
+  min-height: 100dvh;
+  display: grid;
+  place-content: center;
+  justify-items: start;
+  padding: 24px;
+}
+.lost {
+  --tile: clamp(56px, 16vw, 84px);
+  display: flex;
+  gap: 9px;
+  margin-bottom: 32px;
+}
+.missing h1 {
+  font-size: clamp(2.5rem, 10vw, 4.6rem);
+  line-height: 1.04;
+}
+.missing h1 + p {
+  margin: 8px 0 28px;
+  color: var(--quiet);
+  font-size: 1.1rem;
+}
+.missing .button {
+  display: grid;
+  place-items: center;
+  width: auto;
+  padding-inline: 32px;
+  text-decoration: none;
+}

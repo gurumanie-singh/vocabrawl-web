@@ -328,37 +328,6 @@
   display: flex;
   gap: var(--gap);
 }
-.tile {
-  --lip: calc(var(--tile) * 0.055);
-  flex: none;
-  display: grid;
-  place-items: center;
-  width: var(--tile);
-  height: var(--tile);
-  border-radius: calc(var(--tile) * 0.23);
-  background: var(--surface);
-  color: var(--text);
-  font-size: calc(var(--tile) * 0.54);
-  font-weight: 800;
-  line-height: 1;
-}
-.tile.has-letter {
-  padding-bottom: var(--lip);
-  background: var(--raised);
-  box-shadow:
-    inset 0 1px rgb(255 255 255 / 0.26),
-    inset 0 calc(-1 * var(--lip)) rgb(0 0 0 / 0.2);
-}
-.tile[data-mark='2'] {
-  background: var(--sage);
-  color: var(--ink);
-}
-/* In the wrong place, a letter sits crooked. */
-.tile[data-mark='1'] {
-  background: var(--mustard);
-  color: var(--ink);
-  rotate: -7deg;
-}
 .row .tile[data-mark='1'] {
   animation: tilt var(--tilt-time) var(--tilt) 0.1s backwards;
 }
@@ -366,42 +335,6 @@
   from {
     rotate: 0deg;
   }
-}
-/* Not in the word at all, it's left hollow. */
-.tile[data-mark='0'] {
-  padding: 0;
-  background: none;
-  color: var(--wrong);
-  box-shadow: inset 0 0 0 max(1.5px, var(--tile) * 0.042) color-mix(in srgb, var(--wrong) 42%, transparent);
-}
-
-/* Loose letters, in Scramble, Ladder and the results. */
-.letter-tile {
-  --color: var(--raised);
-  --on: var(--text);
-  --lip: calc(var(--tile) * 0.055);
-  flex: none;
-  display: grid;
-  place-items: center;
-  width: var(--tile);
-  height: var(--tile);
-  padding-inline: 0;
-  border-radius: calc(var(--tile) * 0.23);
-  font-size: calc(var(--tile) * 0.52);
-  font-weight: 800;
-  line-height: 1;
-}
-.letter-tile.sage {
-  --color: var(--sage);
-  --on: var(--ink);
-}
-.slot {
-  display: grid;
-  place-items: center;
-  width: var(--tile);
-  height: var(--tile);
-  border: 2.5px solid var(--slot);
-  border-radius: calc(var(--tile) * 0.23);
 }
 
 .keyboard {
