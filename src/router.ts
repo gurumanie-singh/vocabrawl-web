@@ -9,12 +9,18 @@ import { type Route, ROUTES } from './site.ts';
  */
 export class Router {
   private readonly root: string;
+  private onUncover: (() => void) | null = null;
 
   /** `show` draws a page. It's also called when Back is pressed during a match, which leaves it. */
   constructor(private readonly show: (route: Route) => void) {
     const { root = './' } = document.documentElement.dataset;
     this.root = import.meta.env.DEV ? '/' : new URL(root, location.href).pathname;
-    addEventListener('popstate', () => this.show(this.current));
+    addEventListener('popstate', () => {
+      const uncover = this.onUncover;
+      this.onUncover = null;
+      if (uncover) uncover();
+      else this.show(this.current);
+    });
   }
 
   get current(): Route {
@@ -56,8 +62,20 @@ export class Router {
 
   /** Back to the page this one was opened from, or home when it was opened from somewhere else. */
   close(): void {
-    if ((history.state as { below?: Route } | null)?.below) history.back();
+    const state = history.state as { below?: Route; isCovered?: boolean } | null;
+    // A page that was reloaded with something on top of it is in the history twice.
+    if (state?.below) history.go(state.isCovered ? -2 : -1);
     else this.goHome();
+  }
+
+  /** Adds a step for something on top of this page, so Back only takes that away. */
+  cover(onUncover: () => void): void {
+    this.onUncover = onUncover;
+    history.pushState({ ...history.state, isCovered: true }, '');
+  }
+
+  uncover(): void {
+    if (this.onUncover) history.back();
   }
 
   /** Adds a step for a match, so Back leaves the match and not the site. */

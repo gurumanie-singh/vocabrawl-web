@@ -66,10 +66,12 @@ export class GridPlay extends RacePlay {
       return;
     }
     const last = this.path.at(-1);
-    if (last === undefined) this.path = [square];
     // Sliding back one square undoes the last letter.
-    else if (this.path.at(-2) === square) this.path = this.path.slice(0, -1);
-    else if (!this.path.includes(square) && GridGame.areNeighbours(last, square)) this.path = [...this.path, square];
+    if (last !== undefined && this.path.at(-2) === square) {
+      if (this.allows('<')) this.path = this.path.slice(0, -1);
+    } else if (last === undefined || (!this.path.includes(square) && GridGame.areNeighbours(last, square))) {
+      if (this.allows(this.word + this.game.letters[square])) this.path = [...this.path, square];
+    }
   }
 
   lift(): void {
@@ -88,20 +90,20 @@ export class GridPlay extends RacePlay {
   type(letter: string): void {
     if (!this.canPlay || this.isDragging) return;
     const path = this.game.trace(this.word + letter);
-    if (path) this.path = path;
+    if (path && this.allows(this.word + letter)) this.path = path;
     else this.refusals += 1;
   }
 
   delete(): void {
-    if (this.isDragging || this.path.length === 0) return;
+    if (this.isDragging || this.path.length === 0 || !this.allows('<')) return;
     this.path = this.path.slice(0, -1);
   }
 
   /** Plays the word traced so far. */
   submit(): void {
-    const { path } = this;
+    const { path, word } = this;
     this.path = [];
-    if (!this.canPlay || path.length < 2) return;
+    if (!this.canPlay || path.length < 2 || !this.allows(`${word}>`)) return;
     const outcome = this.game.submit(path, this.room.bank.book);
     if (outcome.kind === 'found') this.scored(outcome.points, `${outcome.word}  `);
     else if (outcome.kind === 'alreadyFound') this.show(`${outcome.word} already found`, 'plain');

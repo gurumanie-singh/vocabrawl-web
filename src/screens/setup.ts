@@ -7,10 +7,9 @@ import type { OnlineRoom } from '../online/room.ts';
 import { record, update, withRound } from '../store/record.ts';
 import { type Choice, detail, fewestBots, LEVEL } from '../text.ts';
 import { banner } from '../ui/banner.ts';
-import { choiceRow, nameField } from '../ui/controls.ts';
+import { choiceRow, nameField, startRow } from '../ui/controls.ts';
 import { h, setText, svg } from '../ui/dom.ts';
 import { avatar } from '../ui/players.ts';
-import { legend } from '../ui/tiles.ts';
 import { loadBank } from '../words/load.ts';
 import type { Screen } from './screen.ts';
 
@@ -25,6 +24,7 @@ export interface SetupActions {
   start: (room: Room) => void;
   /** A room is open, and friends can come in. */
   open: (room: OnlineRoom) => void;
+  teach: (choice: Choice) => void;
 }
 
 /** Choosing who to play with. One way is open at a time, and one button starts it. */
@@ -46,10 +46,9 @@ export class SetupScreen implements Screen {
     this.top = banner(choice, detail(choice), actions.close);
     this.el = h('main', { class: 'setup' }, this.top,
       h('div', { class: 'options' },
-        (choice === 'crack' || choice === 'duel') && legend(),
         h('div', { class: 'ways', role: 'radiogroup', 'aria-label': 'Who’s playing' },
           this.wayRow('solo', this.botOptions()), this.wayRow('online', this.onlineOptions()), this.wayRow('pass', this.peopleOptions())),
-        h('div', { class: 'go' }, this.problem, this.start)));
+        h('div', { class: 'go' }, this.problem, startRow(this.start, () => actions.teach(choice)))));
     this.nameStart();
     // Most of the wait is over by the time anyone has chosen.
     loadBank().catch(() => {});

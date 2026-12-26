@@ -59,7 +59,7 @@ export const lookInside = async (code: string, identity: Identity): Promise<Reco
   ask(address(`rooms/${code}`, await identity.token()));
 
 export class FirebaseWire implements Wire {
-  /** Without hearing itself for this long, a page knows that something is broken. */
+  /** Without hearing itself for this long, a page tries again. */
   static readonly DEAF_AFTER = 8;
 
   compose: () => string = () => '';
@@ -73,8 +73,9 @@ export class FirebaseWire implements Wire {
   private ahead = -Infinity;
   /** When this page last heard itself. */
   private echoedAt = -Infinity;
-  /** The last two things it said. */
+  /** The last things it said, newest first: two that got through, and before them any that may not have. */
   private said: string[] = [];
+  private unsure = 0;
   private hasNews = false;
   private speaking: Promise<void> | undefined;
   private isDone = false;
@@ -86,8 +87,8 @@ export class FirebaseWire implements Wire {
     return this.identity.id;
   }
 
-  get isOpen(): boolean {
-    return uptime() - this.echoedAt < FirebaseWire.DEAF_AFTER;
+  get deafFor(): number {
+    return uptime() - this.echoedAt;
   }
 
   async enter(): Promise<void> {
@@ -131,9 +132,17 @@ export class FirebaseWire implements Wire {
 
   private async say(extra = ''): Promise<Entry> {
     const token = await this.identity.token();
+    const says = this.composeNext();
+    const entry = await write('PUT', this.mine, token, { says, at: NOW }, extra);
+    this.unsure = 0;
+    return entry;
+  }
+
+  private composeNext(): string {
     const says = this.compose();
-    this.said = [says, ...this.said.slice(0, 1)];
-    return write('PUT', this.mine, token, { says, at: NOW }, extra);
+    this.said = [says, ...this.said.slice(0, this.unsure + 1)];
+    this.unsure += 1;
+    return says;
   }
 
   private get mine(): string {
@@ -155,7 +164,7 @@ export class FirebaseWire implements Wire {
   }
 
   private check(): void {
-    const isBroken = !this.isOpen || this.stream?.readyState === EventSource.CLOSED;
+    const isBroken = this.deafFor > FirebaseWire.DEAF_AFTER || this.stream?.readyState === EventSource.CLOSED;
     if (isBroken && uptime() - this.listenedAt > 4) void this.listen();
   }
 
@@ -213,8 +222,8 @@ export class FirebaseWire implements Wire {
 
   /** The page is closing. There's no time to wait for an answer, but the browser still delivers this. */
   private readonly onClose = (): void => {
-    this.said = [this.compose(), ...this.said.slice(0, 1)];
-    navigator.sendBeacon(address(this.mine, this.identity.latestToken, '&x-http-method-override=PUT&print=silent'), JSON.stringify({ says: this.said[0], at: NOW, off: true }));
+    const says = this.composeNext();
+    navigator.sendBeacon(address(this.mine, this.identity.latestToken, '&x-http-method-override=PUT&print=silent'), JSON.stringify({ says, at: NOW, off: true }));
   };
 
   leave(goodbye: boolean): void {

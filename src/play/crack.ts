@@ -23,15 +23,15 @@ export class CrackPlay extends RacePlay {
   }
 
   type(letter: string): void {
-    if (this.canPlay && this.typed.length < WORD_LENGTH) this.typed += letter;
+    if (this.canPlay && this.typed.length < WORD_LENGTH && this.allows(this.typed + letter)) this.typed += letter;
   }
 
   delete(): void {
-    if (this.canPlay) this.typed = this.typed.slice(0, -1);
+    if (this.canPlay && this.allows('<')) this.typed = this.typed.slice(0, -1);
   }
 
   enter(): void {
-    if (!this.canPlay) return;
+    if (!this.canPlay || !this.allows(`${this.typed}>`)) return;
     const problem = this.game.rejection(this.typed, this.room.bank.book);
     if (problem === 'tooShort') return this.refuse('Five letters needed');
     if (problem === 'alreadyTried') return this.refuse('Already tried');

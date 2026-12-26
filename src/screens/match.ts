@@ -2,6 +2,7 @@ import { isTurnBased } from '../games/game.ts';
 import type { Room } from '../match/room.ts';
 import { OnlineRoom } from '../online/room.ts';
 import { record } from '../store/record.ts';
+import type { Choice } from '../text.ts';
 import { ask } from '../ui/ask.ts';
 import { h } from '../ui/dom.ts';
 import { message } from '../ui/message.ts';
@@ -43,6 +44,7 @@ export interface OnlineActions extends MatchActions {
   again: () => void;
   /** To type in a code. */
   retype: () => void;
+  teach: (choice: Choice) => void;
 }
 
 /** A match, from the first countdown to the last scores. */
@@ -130,7 +132,7 @@ export class MatchScreen implements Screen {
     if (room instanceof OnlineRoom) {
       const online = actions as OnlineActions;
       if (room.ending) return still(endingMessage(room.ending, online));
-      if (room.phase === 'gathering') return new LobbyView(room, online.link, { leave: actions.leave, start: go(() => room.start()), onTop: actions.onTop });
+      if (room.phase === 'gathering') return new LobbyView(room, online.link, { leave: actions.leave, start: go(() => room.start()), onTop: actions.onTop, teach: online.teach });
       if (room.phase === 'playing' && !room.isPlaying) {
         return still(message({
           mark: record().mark, title: 'Next round soon', text: 'They’re in the middle of one. You’ll join in when it finishes.', isBusy: true, onClose: actions.leave,

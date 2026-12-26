@@ -120,8 +120,8 @@ class PretendWire implements Wire {
     return this.page.id;
   }
 
-  get isOpen(): boolean {
-    return this.network.now - this.echoedAt < 8;
+  get deafFor(): number {
+    return this.network.now - this.echoedAt;
   }
 
   async enter(): Promise<void> {

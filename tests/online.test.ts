@@ -295,6 +295,56 @@ describe('phones', () => {
     }
   });
 
+  test('when everyone is cut off at once, nobody is blamed', async () => {
+    for (const [index, game] of (['duel', 'grid', 'fuse', 'crack'] as Game[]).entries()) {
+      for (const count of [2, 3]) {
+        for (const seconds of [5, 9, 13, 25]) {
+          const network = await started(count, game, 720 + index);
+          network.pass(7);
+          const { round } = network.pages[0]!.room;
+          for (const page of network.pages) page.goOffline(seconds + network.random.unit() * 2);
+          const seen = new Set<string>();
+          for (let time = 0; time < seconds + 12; time += 0.5) {
+            network.pass(0.5);
+            for (const { room } of network.pages) for (const { presence } of room.seats) seen.add(presence);
+          }
+          const what = `${count} at ${game}, ${seconds} seconds`;
+          expect(network.pages.map(({ room }) => room.ending), what).toEqual(network.pages.map(() => null));
+          // Too short to know whose problem it was, or long enough to be sure.
+          if (seconds < OnlineRoom.DEAF_AFTER) expect(seen.has('gone'), what).toBe(false);
+          else expect([...seen], what).toEqual(['here']);
+          expect(network.pages.map(({ room }) => room.round.id), what).toEqual(network.pages.map(() => round.id));
+          finish(network);
+          agree(network, what);
+          expect(network.pages[0]!.room.round.standings.some(({ left }) => left), what).toBe(false);
+        }
+      }
+    }
+  });
+
+  test('a word played while cut off still counts', async () => {
+    for (const player of [0, 1]) {
+      const network = await started(2, 'duel', 760);
+      const [host, guest] = network.pages as [Page, Page];
+      for (const page of network.pages) page.isPlaying = false;
+      const { room } = [host, guest][player]!;
+      network.pass(5);
+      if (!room.isMyTurn) {
+        const other = [host, guest][1 - player]!.room;
+        other.play('SLATE');
+        network.pass(2);
+      }
+      const { length } = room.round.moves;
+      host.goOffline(12);
+      guest.goOffline(13);
+      network.pass(2);
+      expect(room.isMyTurn).toBe(true);
+      room.play('CRONY');
+      network.pass(20);
+      expect(network.pages.map((page) => page.room.round.moves[length]?.word)).toEqual(['CRONY', 'CRONY']);
+    }
+  });
+
   test('no connection for a long time says so', async () => {
     const network = await started(2, 'crack', 750);
     network.pages[1]!.goOffline(300);
@@ -454,18 +504,20 @@ test('random trouble never leaves anyone stuck', async () => {
       network.pass(1 + random.unit() * 40);
       const page = network.pages[random.int(count)]!;
       if (page.isGone) continue;
-      const kind = random.int(5);
+      const kind = random.int(6);
       if (kind === 0) page.vanish(random.chance(0.5));
       else if (kind === 1) page.leave();
       else if (kind === 2) page.sleep(1 + random.unit() * 25);
       else if (kind === 3) page.goOffline(1 + random.unit() * 25);
+      else if (kind === 4) network.pages.forEach((each) => each.isGone || each.goOffline(1 + random.unit() * 25));
       else page.readsFor = random.chance(0.5) ? null : 0.1;
     }
     // Now they're left alone.
     for (const page of network.pages) page.readsFor ??= 1;
     const isSettled = network.until(() => network.open.length === 0
       || network.open.every(({ room }) => room.phase === 'scores' && room.isLastRound)
-      || (network.open.length === 1 && network.open[0]!.room.isHost && network.open[0]!.room.phase === 'gathering'), 2400);
+      // Back in the lobby, alone or together, where someone can start again.
+      || (network.open.every(({ room }) => room.phase === 'gathering') && network.disagreements.length === 0), 2400);
     expect(isSettled, `match ${seed} got stuck: ${states(network)}`).toBe(true);
     if (network.open.length > 1) agree(network, `match ${seed}`);
   }

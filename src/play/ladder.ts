@@ -22,11 +22,11 @@ export class LadderPlay extends RacePlay {
   }
 
   select(position: number): void {
-    if (this.canPlay && position >= 0 && position < LadderGame.LETTERS) this.selected = position;
+    if (this.canPlay && position >= 0 && position < LadderGame.LETTERS && this.allows(String(position + 1))) this.selected = position;
   }
 
   type(letter: string): void {
-    if (!this.canPlay) return;
+    if (!this.canPlay || !this.allows(letter)) return;
     const outcome = this.game.change(this.selected, letter, this.room.bank.book);
     if (outcome.kind === 'notAWord') return this.refuse('Not a word');
     if (outcome.kind === 'unchanged') return;
@@ -38,14 +38,14 @@ export class LadderPlay extends RacePlay {
   }
 
   undo(): void {
-    if (!this.canPlay || this.game.stepsTaken === 0) return;
+    if (!this.canPlay || this.game.stepsTaken === 0 || !this.allows('<')) return;
     this.game.undo();
     this.selected = this.firstDifference;
   }
 
   skip(): void {
     const route = this.game.current?.route;
-    if (!this.canPlay || !route) return;
+    if (!this.canPlay || !route || !this.allows('/')) return;
     this.game.skip();
     this.selected = this.firstDifference;
     this.show(route.join(' › '), 'plain');

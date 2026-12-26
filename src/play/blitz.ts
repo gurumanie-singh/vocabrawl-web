@@ -19,8 +19,8 @@ export class BlitzPlay extends RacePlay {
   }
 
   choose(option: number): void {
-    const question = this.game.current;
-    if (!this.canPlay || this.answered || !question || question.options[option] === undefined) return;
+    const question = this.game.current, word = question?.options[option];
+    if (!this.canPlay || this.answered || !question || word === undefined || !this.allows(word)) return;
     this.answered = { question, chosen: option };
     const points = this.game.answer(option);
     if (points !== null) this.scored(points);

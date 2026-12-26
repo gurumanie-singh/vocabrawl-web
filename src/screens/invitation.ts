@@ -3,9 +3,9 @@ import { type Invitation, isBackIn, join, look } from '../online/enter.ts';
 import type { OnlineRoom } from '../online/room.ts';
 import { NoSuchRoom } from '../online/wire.ts';
 import { record, update } from '../store/record.ts';
-import { detail, listed } from '../text.ts';
+import { type Choice, detail, listed } from '../text.ts';
 import { banner } from '../ui/banner.ts';
-import { nameField } from '../ui/controls.ts';
+import { nameField, startRow } from '../ui/controls.ts';
 import { h, setText } from '../ui/dom.ts';
 import { message } from '../ui/message.ts';
 import { arrive } from '../ui/motion.ts';
@@ -20,6 +20,7 @@ export interface InvitationActions {
   enter: (room: OnlineRoom) => void;
   /** Something else is showing. */
   onView: () => void;
+  teach: (choice: Choice) => void;
 }
 
 /** What a friend's link opens: whose room it is, what they're playing, and the way in. */
@@ -67,7 +68,7 @@ export class InvitationScreen implements Screen {
       h('div', { class: 'options' },
         h('header', {}, h('h2', { class: 'display' }, `${host}’s room`), h('p', {}, who)),
         h('div', { class: 'names' }, h('label', {}, avatar(record().mark), nameField({ value: this.name, label: 'Your name', onInput: (name) => (this.name = name) }))),
-        h('div', { class: 'go' }, problem, this.go))), top);
+        h('div', { class: 'go' }, problem, startRow(this.go, () => this.actions.teach(choice))))), top);
   }
 
   private async join(): Promise<void> {

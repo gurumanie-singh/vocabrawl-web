@@ -7,8 +7,19 @@ export interface Notice {
   tone: 'good' | 'bad' | 'plain';
 }
 
+/** In a lesson, everything the player does goes past the coach first. */
+export interface Coach {
+  /**
+   * True for what the lesson is waiting for. `input` is the word so far, with `>` once it's played, or a
+   * single thing: a letter, the number of a letter to pick, an answer, `~` to mix, `<` to take something
+   * back, or `/` to skip.
+   */
+  accepts(input: string): boolean;
+}
+
 /** What every game on this screen has in common. */
 export abstract class Play {
+  coach: Coach | null = null;
   notice: Notice | null = null;
   /** Goes up when a word is refused, to shake it. */
   refusals = 0;
@@ -20,6 +31,11 @@ export abstract class Play {
 
   /** Called about ten times a second. */
   abstract tick(): void;
+
+  /** Always true, except in a lesson. */
+  protected allows(input: string): boolean {
+    return this.coach?.accepts(input) ?? true;
+  }
 
   protected show(text: string, tone: Notice['tone']): void {
     this.notice = { text, tone };

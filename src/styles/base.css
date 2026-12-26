@@ -272,6 +272,7 @@ noscript {
 .quiet-button,
 .text-button {
   min-height: 48px;
+  border-radius: 14px;
   color: var(--quiet);
   font-weight: 700;
 }

@@ -16,15 +16,15 @@ export class TurnPlay extends Play {
 
   type(letter: string): void {
     const longest = this.round.game === 'duel' ? WORD_LENGTH : 15;
-    if (this.canType && this.typed.length < longest) this.typed += letter;
+    if (this.canType && this.typed.length < longest && this.allows(this.typed + letter)) this.typed += letter;
   }
 
   delete(): void {
-    this.typed = this.typed.slice(0, -1);
+    if (this.allows('<')) this.typed = this.typed.slice(0, -1);
   }
 
   enter(): void {
-    if (!this.canType) return;
+    if (!this.canType || !this.allows(`${this.typed}>`)) return;
     switch (this.room.play(this.typed)) {
       case null:
         this.typed = '';

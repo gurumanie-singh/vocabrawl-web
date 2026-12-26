@@ -45,6 +45,8 @@ export class OnlineRoom extends Room {
   static readonly HEARTBEAT = 2.5;
   static readonly SEND_GAP = 0.08;
   static readonly AWAY_AFTER = 7;
+  /** How long somebody who's away can take over their turn. */
+  static readonly AWAY_TURN = 8;
   static readonly GONE_AFTER = 16;
   /** Before a match there's time to switch to another app and send someone the link. */
   static readonly GONE_FROM_LOBBY_AFTER = 60;
@@ -53,6 +55,9 @@ export class OnlineRoom extends Room {
   /** Nobody can hold up a brawl for longer than this by not looking at the scores. */
   static readonly NEXT_ROUND_AFTER = 14;
   static readonly GIVE_UP_AFTER = 40;
+  /** Everyone hears themselves at least every few seconds. Any longer, and this page may be the one with the problem. */
+  static readonly DOUBT_AFTER = 4;
+  static readonly DEAF_AFTER = 8;
 
   declare seats: OnlineSeat[];
   /** Whoever runs the room, once this page has heard from them. */
@@ -130,7 +135,7 @@ export class OnlineRoom extends Room {
   }
 
   override get isConnected(): boolean {
-    return this.wire.isOpen;
+    return this.wire.deafFor < OnlineRoom.DEAF_AFTER;
   }
 
   /** Everyone who hasn't left. */
@@ -250,7 +255,7 @@ export class OnlineRoom extends Room {
     const now = this.clock();
     const gap = now - this.lastTick;
     this.lastTick = now;
-    if (gap > 2 || !this.isConnected) this.excuseEveryone(gap, now);
+    if (gap > 2 || this.wire.deafFor > OnlineRoom.DOUBT_AFTER) this.excuseEveryone(gap, now);
     // Only counted while this page is awake.
     this.silence = this.isConnected ? 0 : this.silence + Math.min(gap, 1);
     if (this.silence > OnlineRoom.GIVE_UP_AFTER) return this.end('connectionLost');
@@ -264,9 +269,12 @@ export class OnlineRoom extends Room {
     this.sendIfNeeded(now);
   }
 
-  /** This page was asleep, or cut off. Nobody else should be blamed for the silence. */
+  /**
+   * This page was asleep, or cut off. Nobody else should be blamed for the silence. If the others were
+   * cut off too, they need a moment to be heard again.
+   */
   private excuseEveryone(gap: number, now: number): void {
-    for (const [id, time] of this.heardAt) this.heardAt.set(id, Math.min(time + gap, now));
+    for (const [id, time] of this.heardAt) this.heardAt.set(id, this.isConnected ? Math.min(time + gap, now) : now);
   }
 
   // What only the host does
@@ -297,7 +305,9 @@ export class OnlineRoom extends Room {
     const { id, presence, skill } = this.seat(game.currentPlayer!);
     // A word sent just before time ran out still has to travel here.
     const end = super.deadline(game) + (skill === null && id !== this.me ? 0.9 : 0);
-    return presence === 'away' ? Math.min(end, game.turnStartsAt + 8) : end;
+    if (presence !== 'away') return end;
+    const awaySince = (this.heardAt.get(id) ?? this.clock()) + OnlineRoom.AWAY_AFTER - this.round.startsAt;
+    return Math.min(end, Math.max(game.turnStartsAt, awaySince) + OnlineRoom.AWAY_TURN);
   }
 
   /** Starts the next round once everyone has seen the scores, or after a while. */
@@ -407,7 +417,8 @@ export class OnlineRoom extends Room {
     if (message === 'otherVersion') return this.hostID === null || from === this.hostID ? this.end('differentVersion') : undefined;
     if (from === this.me) return this.recall(message, at, now);
 
-    this.heardAt.set(from, at);
+    // After being cut off, a page hears again what was said before.
+    this.heardAt.set(from, Math.max(at, this.heardAt.get(from) ?? -Infinity));
     if (hasClosed) this.closed.add(from);
     else this.closed.delete(from);
     if (message.snapshot) this.follow(message.snapshot, at);

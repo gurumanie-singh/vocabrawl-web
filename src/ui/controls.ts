@@ -8,6 +8,10 @@ export const closeButton = (onclick: () => void): HTMLButtonElement =>
   h('button', { type: 'button', class: 'close', 'aria-label': 'Close', onclick },
     svg('svg', { viewBox: '0 0 24 24', 'aria-hidden': 'true' }, svg('path', { d: 'M6 6l12 12M18 6 6 18' })));
 
+/** The button that starts things, and the way to learn the game next to it. */
+export const startRow = (start: HTMLElement, onTeach: () => void): HTMLElement =>
+  h('div', { class: 'start-row' }, h('button', { type: 'button', class: 'button second', onclick: onTeach }, 'How to play'), start);
+
 /** Somewhere to type a name. Nothing here is a login, whatever the browser thinks. */
 export const nameField = ({ value, label, placeholder = label, onInput, onEnter = (input) => input.blur() }: {
   value: string; label: string; placeholder?: string; onInput: (name: string) => void; onEnter?: (input: HTMLInputElement) => void;

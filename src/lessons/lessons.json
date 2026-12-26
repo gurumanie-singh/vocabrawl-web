@@ -1,0 +1,88 @@
+{
+  "brawl": "Three games in a row, picked at random. In each one you get a point for everyone you beat, and one more for winning it. The most points wins.",
+  "crack": {
+    "seed": 1,
+    "words": { "answers": ["CLOUD"], "dictionary": ["CLOUD", "COUNT"] },
+    "steps": [
+      { "say": "There’s a hidden word of five letters. Start with any word you like. Try **COUNT**.", "press": "COUNT>" },
+      { "say": "**C** sits square, so it’s in the right place.", "look": ["1"] },
+      { "say": "**O** and **U** are crooked. They’re in the word, but somewhere else.", "look": ["2", "3"] },
+      { "say": "**N** and **T** are hollow. They’re not in the word at all.", "look": ["4", "5"] },
+      { "say": "So it starts with C, and O and U come later on. Try **CLOUD**.", "press": "CLOUD>" },
+      { "say": "That’s it! You get six guesses and three minutes. Fewer guesses and a faster time both score." }
+    ]
+  },
+  "duel": {
+    "seed": 8,
+    "words": { "answers": ["BREAD", "CHALK"], "dictionary": ["BOARD", "BREAD", "BREAK"] },
+    "steps": [
+      { "say": "You and your rival share one hidden word, and take turns at it. You’re first. Try **BOARD**.", "press": "BOARD>" },
+      { "say": "That’s 6 points: 2 for each letter in the right place, and 1 for each one that belongs somewhere else.", "look": ["me"] },
+      { "say": "Now it’s your rival’s turn.", "rival": "BREAK" },
+      { "say": "Only what’s new scores. Your rival found where R, E and A go. Now you can solve it. Try **BREAD**.", "press": "BREAD>" },
+      { "say": "Solving it is worth 10 more. There’s one word for each player, and the most points wins.", "look": ["me"] }
+    ]
+  },
+  "scramble": {
+    "seed": 13,
+    "words": { "scramble": ["TIGER", "PLANET", "GARDEN"], "dictionary": ["GARDEN", "PLANET", "TIGER"] },
+    "steps": [
+      { "say": "These letters make a word. Press them in the right order to spell **TIGER**.", "press": "TIGER" },
+      { "say": "Longer words score more. If you can’t see the next one, press **Mix**.", "press": "~" },
+      { "say": "A new order often helps. This one is **PLANET**.", "press": "PLANET" },
+      { "say": "Two in a row! Each one is worth more, until you skip one or get one wrong. You have 75 seconds." }
+    ]
+  },
+  "grid": {
+    "seed": 3,
+    "words": { "grids": ["STONLIAEMRUPGDHY STONE GRAPE"], "dictionary": ["GRAPE", "STONE"] },
+    "steps": [
+      { "say": "Slide through letters that touch to make a word. Follow the line to find **STONE**.", "press": "STONE>" },
+      { "say": "Corners touch too, but you can’t use a letter twice. Now find **GRAPE**.", "press": "GRAPE>" },
+      { "say": "Any word of three letters or more counts, and long ones are worth far more. You have 80 seconds." }
+    ]
+  },
+  "ladder": {
+    "seed": 3,
+    "words": { "ladders": ["FISH>DISH>DASH", "BOAT>BEAT>NEAT>NEAR", "COLD>CORD>CARD>CARE"], "dictionary": ["BEAT", "BOAT", "CARD", "CARE", "COLD", "CORD", "DASH", "DISH", "FISH", "NEAR", "NEAT"] },
+    "steps": [
+      { "say": "Turn FISH into DASH, one letter at a time. The box shows which letter changes. Press **D**.", "press": "D" },
+      { "say": "DISH is a word, so that counts. Now the box is on the next letter to change. Press **A**.", "press": "A" },
+      { "say": "You climbed it! Next is BOAT to NEAR. NOAT isn’t a word, so N can’t go first. Press the **O** to move the box.", "press": "2" },
+      { "say": "Press **E** to make BEAT.", "press": "E" },
+      { "say": "Now N works, because NEAT is a word. Press **N**.", "press": "N" },
+      { "say": "One more step. Press **R**.", "press": "R" },
+      { "say": "Climb as many as you can in two minutes, with no more steps than you need. Undo takes one back, and Skip brings a new ladder." }
+    ]
+  },
+  "fuse": {
+    "seed": 1390,
+    "words": { "fuse": ["1 ST TOAST", "1 CH MARCH", "1 OU CLOUD", "1 GHT NIGHT", "1 EN PENCIL"], "dictionary": ["CLOUD", "MARCH", "TOAST"] },
+    "steps": [
+      { "say": "Type a word with ST in it before the fuse burns down. The letters stay together, in that order. Try **TOAST**.", "press": "TOAST>" },
+      { "say": "Now it’s your rival’s turn, with CH.", "rival": "MARCH" },
+      { "say": "Your rival played MARCH, so the letters can be anywhere. It’s your turn, with OU. Try **CLOUD**.", "press": "CLOUD>" },
+      { "say": "Your rival has GHT, and can’t think of a word.", "rival": "" },
+      { "say": "The fuse ran out, and that costs a life. It gets shorter as you go on, and the last one standing wins.", "look": ["rival"] }
+    ]
+  },
+  "blitz": {
+    "seed": 1758,
+    "words": {
+      "meanings": [
+        "1|n|BAKERY|A place that makes and sells bread",
+        "1|n|VOLCANO|A mountain that can erupt with lava",
+        "1|n|LIBRARY|A place that lends books",
+        "1|n|ANCHOR|A heavy weight that keeps a ship in place",
+        "1|n|COMPASS|A tool that points north",
+        "1|n|JIGSAW|A puzzle made of interlocking pieces"
+      ],
+      "dictionary": ["BAKERY"]
+    },
+    "steps": [
+      { "say": "Read the meaning, and press the word that fits.", "press": "BAKERY" },
+      { "say": "Right! The more you get in a row, the more each one is worth. What’s this one?", "press": "VOLCANO" },
+      { "say": "Don’t guess, though. A wrong answer costs you a second and ends your run. You have one minute." }
+    ]
+  }
+}

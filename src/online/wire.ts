@@ -19,8 +19,8 @@ export interface Wire {
   readonly id: string;
   /** What gets others into the same room. */
   readonly code: string;
-  /** False while nothing gets through. */
-  readonly isOpen: boolean;
+  /** For how many seconds this page hasn't heard itself. It keeps going up while nothing gets through. */
+  readonly deafFor: number;
   /** What to say. Asked for at the very last moment, so it's never out of date. */
   compose: () => string;
   onHear: (heard: Heard) => void;

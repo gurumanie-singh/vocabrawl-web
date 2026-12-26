@@ -23,6 +23,11 @@ export class ScramblePlay extends RacePlay {
     return this.game.current?.letters ?? [];
   }
 
+  /** The letters placed so far. */
+  get word(): string {
+    return this.placed.map((tile) => this.letters[tile]).join('');
+  }
+
   override get canPlay(): boolean {
     return super.canPlay && !this.isClearing;
   }
@@ -36,9 +41,10 @@ export class ScramblePlay extends RacePlay {
   tap(tile: number): void {
     if (!this.canPlay || this.letters[tile] === undefined) return;
     if (this.placed.includes(tile)) {
-      this.placed = this.placed.filter((other) => other !== tile);
+      if (this.allows('<')) this.placed = this.placed.filter((other) => other !== tile);
       return;
     }
+    if (!this.allows(this.word + this.letters[tile])) return;
     this.placed = [...this.placed, tile];
     if (this.placed.length === this.letters.length) this.check();
   }
@@ -49,16 +55,16 @@ export class ScramblePlay extends RacePlay {
   }
 
   delete(): void {
-    if (this.canPlay) this.placed = this.placed.slice(0, -1);
+    if (this.canPlay && this.allows('<')) this.placed = this.placed.slice(0, -1);
   }
 
   clear(): void {
-    if (this.canPlay) this.placed = [];
+    if (this.canPlay && this.allows('<')) this.placed = [];
   }
 
   /** Mixes the letters, which often helps a word jump out. */
   mix(): void {
-    if (!this.canPlay) return;
+    if (!this.canPlay || !this.allows('~')) return;
     const before = this.rack.join();
     // Mixing into the same order would look like a broken button.
     for (let attempt = 0; attempt < 5 && this.rack.join() === before; attempt++) {
@@ -68,7 +74,7 @@ export class ScramblePlay extends RacePlay {
 
   skip(): void {
     const answer = this.game.current?.answer;
-    if (!this.canPlay || !answer) return;
+    if (!this.canPlay || !answer || !this.allows('/')) return;
     this.game.skip();
     this.show(`It was ${answer}`, 'plain');
     this.deal();
@@ -76,7 +82,7 @@ export class ScramblePlay extends RacePlay {
   }
 
   private check(): void {
-    const points = this.game.submit(this.placed.map((tile) => this.letters[tile]).join(''), this.room.bank.book);
+    const points = this.game.submit(this.word, this.room.bank.book);
     if (points === null) {
       this.refusals += 1;
       this.isClearing = true;

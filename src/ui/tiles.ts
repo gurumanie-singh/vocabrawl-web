@@ -1,4 +1,4 @@
-import { EXACT, type Mark, MAX_GUESSES, PRESENT, WORD_LENGTH } from '../games/game.ts';
+import { EXACT, type Mark, MAX_GUESSES, WORD_LENGTH } from '../games/game.ts';
 import { h, setText } from './dom.ts';
 import { isStill, move, shake, spring } from './motion.ts';
 
@@ -89,8 +89,3 @@ export class WordBoard {
 /** A letter that isn't being judged. */
 export const letterTile = (letter: string, name = ''): HTMLElement =>
   h('span', { class: `letter-tile ${name}` }, letter);
-
-/** What the colours mean, for people who haven't played before. */
-export const legend = (): HTMLElement => h('div', { class: 'legend' },
-  ...([['A', EXACT, 'Right place'], ['B', PRESENT, 'Wrong place'], ['C', 0, 'Not in the word']] as const).map(([letter, mark, text]) =>
-    h('div', {}, h('span', { class: 'tile has-letter', 'data-mark': mark, 'aria-hidden': 'true' }, h('span', {}, letter)), text)));

@@ -16,7 +16,7 @@ The word games of the Vocabrawl iPhone app, in the browser. Send your friends a 
 | Fuse | Use the letters in a word before the fuse burns out |
 | Blitz | Pick the word that fits the meaning |
 
-Brawl plays three of them in a row.
+Brawl plays three of them in a row. **How to play**, next to Play, teaches each one in under a minute.
 
 ## Run it
 
@@ -41,13 +41,14 @@ Every push to `main` is tested and published to GitHub Pages by `.github/workflo
 | `src/match/` | Players, rounds, clocks and scores |
 | `src/online/` | Rooms that friends join from their own screens |
 | `src/play/` | What typing, tapping and dragging do in each game |
+| `src/lessons/` | How to play: what the coach says, and what happens on the board. `lessons.json` is the same file as in the app |
 | `src/store/` | Results and choices, kept in the browser |
 | `src/ui/` | Tiles, keyboard, drawings and movement |
 | `src/screens/` | The pages, with one board per game in `boards/` |
 | `src/text.ts` | The wording |
 | `src/site.ts` | The address, and the title and description of every page |
 
-The first six know nothing about the page, so the rules and whole matches can be tested without a browser. `tests/pretend.ts` even has a pretend network, with slow connections and people who vanish.
+Everything up to `src/lessons/` knows nothing about the page, so the rules, whole matches and every lesson can be tested without a browser. `tests/pretend.ts` even has a pretend network, with slow connections and people who vanish.
 
 ## Playing online
 
@@ -61,7 +62,7 @@ Rooms from before yesterday are cleared away whenever somebody opens a new one. 
 
 ## The same as the app
 
-A number deals the same puzzle here and on the iPhone, and bots with the same strength play it the same way. `tests/app.json` was written by the app's own code, and `tests/same-as-app.test.ts` compares. If the app's rules or word lists change, change them here too.
+A number deals the same puzzle here and on the iPhone, and bots with the same strength play it the same way. `tests/app.json` was written by the app's own code, and `tests/same-as-app.test.ts` compares. If the app's rules, word lists or lessons change, change them here too.
 
 The app plays online through Game Center, which browsers can't use, so people on the app and people here can't play each other yet. The messages are the same on both sides, so that could be added to the app later.
 

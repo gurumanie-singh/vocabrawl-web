@@ -10,6 +10,7 @@ Read `DESIGN.md` before changing anything a player sees, and `README.md` for whe
 - The published pages may only use their own files, talk to nobody but the servers in `src/online/servers.ts`, and never turn text into HTML. If `tests/site.test.ts` fails, change the code, not the rule.
 - Never trust what another player sends. `src/online/messages.ts` checks it.
 - `Room` never starts timers. `tick()` moves it forward, so tests can play whole matches. That goes for `OnlineRoom` too, with the pretend network in `tests/pretend.ts`.
-- Wording lives in `src/text.ts` and matches the app. It's short and plain.
+- Wording lives in `src/text.ts`, and for the lessons in `src/lessons/lessons.json`. It matches the app. It's short and plain.
+- Lessons use the real boards. `seed` deals the puzzles that the steps talk about, so changing a lesson's words means finding another one. `tests/lessons.test.ts` says so if it doesn't fit.
 - What's saved in the browser has to keep loading. `repaired()` in `src/store/record.ts` takes in anything old or damaged.
 - No frameworks and no runtime dependencies.

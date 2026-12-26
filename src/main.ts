@@ -5,6 +5,7 @@ import './styles/setup.css';
 import './styles/play.css';
 import './styles/scores.css';
 import './styles/room.css';
+import './styles/lesson.css';
 import './styles/pages.css';
 import type { Room } from './match/room.ts';
 import { forgetRoom } from './online/enter.ts';
@@ -14,18 +15,22 @@ import { AboutScreen } from './screens/about.ts';
 import { CodeScreen } from './screens/code.ts';
 import { HomeScreen } from './screens/home.ts';
 import { InvitationScreen } from './screens/invitation.ts';
+import { LessonScreen } from './screens/lesson.ts';
 import { MatchScreen } from './screens/match.ts';
 import type { Screen } from './screens/screen.ts';
 import { SetupScreen } from './screens/setup.ts';
 import { YouScreen } from './screens/you.ts';
 import { isChoice, pageTitle, type Route } from './site.ts';
 import { forget } from './store/record.ts';
+import type { Choice } from './text.ts';
 import { arrive, morph } from './ui/motion.ts';
 import { tintBrowser } from './ui/theme.ts';
 import { loadBank } from './words/load.ts';
 
 const stage = document.querySelector('#app')!;
 let screen: Screen | undefined;
+/** On top of the screen, which carries on underneath. */
+let lesson: LessonScreen | undefined;
 /** The page the address stands for. A match is played on top of its setup page. */
 let page: Route | null = null;
 let homeScroll = 0;
@@ -41,10 +46,10 @@ function open(route: Route): void {
 
 function make(route: Route, from: Route | null): Screen {
   const close = () => router.close();
-  if (isChoice(route)) return new SetupScreen(route, { close, start: startMatch, open: enterRoom });
+  if (isChoice(route)) return new SetupScreen(route, { close, start: startMatch, open: enterRoom, teach });
   if (route === 'room') {
     const { code } = router;
-    if (code) return new InvitationScreen(code, { close, retype: () => router.leaveCode(), enter: enterRoom, onView });
+    if (code) return new InvitationScreen(code, { close, retype: () => router.leaveCode(), enter: enterRoom, onView, teach });
     return new CodeScreen(close, (typed) => {
       router.enterRoom(typed);
       open('room');
@@ -71,8 +76,22 @@ function enterRoom(room: OnlineRoom): void {
   };
   show(new MatchScreen(room, {
     leave: leave(() => router.close()), done: leave(() => router.goHome()), onView, onTop: tint,
-    link: router.link(room.code), again: () => open('room'), retype: () => router.leaveCode(),
+    link: router.link(room.code), again: () => open('room'), retype: () => router.leaveCode(), teach,
   }));
+}
+
+function teach(choice: Choice): void {
+  if (lesson) return;
+  const from = document.activeElement;
+  const next = lesson = new LessonScreen(choice, () => router.uncover());
+  router.cover(() => {
+    next.close();
+    lesson = undefined;
+    tint();
+    if (from instanceof HTMLElement && from.isConnected) from.focus({ preventScroll: true });
+  });
+  next.shown();
+  tint();
 }
 
 function show(next: Screen, scroll = 0): void {
@@ -100,6 +119,8 @@ const hasFace = ({ el }: Screen): boolean => el.querySelector('.morphing, .banne
 /** A different part of a match is showing. */
 function onView(): void {
   if (!screen?.el.isConnected) return;
+  // Friends may start while somebody is still learning.
+  router.uncover();
   scrollTo(0, 0);
   tint();
   focus(screen.el);
@@ -113,7 +134,8 @@ function focus(el: HTMLElement): void {
 }
 
 function tint(): void {
-  if (screen) tintBrowser(screen.top);
+  const on = lesson ?? screen;
+  if (on) tintBrowser(on.top);
 }
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change', tint);
 
@@ -128,7 +150,7 @@ document.addEventListener('keydown', (event) => {
     if (/^(Enter| |Arrow.*)$/.test(event.key) && target.closest(event.key === 'Enter' ? 'button, a, summary' : 'button, a, input, summary')) return;
     if (event.repeat && event.key !== 'Backspace') return;
   }
-  if (screen?.key?.(event.key)) event.preventDefault();
+  if ((lesson ?? screen)?.key?.(event.key)) event.preventDefault();
 });
 
 // The address changes without loading a page, and the icon would be looked for in the wrong folder.

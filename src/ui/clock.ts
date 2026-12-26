@@ -37,7 +37,7 @@ export class MatchBar {
 }
 
 /** Fuse's clock is the fuse. */
-class FuseLine {
+export class FuseLine {
   private readonly rays = [-52, 0, 52].map((angle) => svg('path', { class: 'ray', transform: `rotate(${angle})` }));
   private readonly spark = svg('g', { class: 'spark' }, svg('circle', { class: 'mustard', r: 9 }), ...this.rays);
   private readonly whole = svg('path', { class: 'whole' });

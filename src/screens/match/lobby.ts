@@ -3,6 +3,7 @@ import type { OnlineRoom } from '../../online/room.ts';
 import { type Choice, CHOICES, detail, TITLE } from '../../text.ts';
 import { banner } from '../../ui/banner.ts';
 import { codeTiles } from '../../ui/code.ts';
+import { startRow } from '../../ui/controls.ts';
 import { h, setText } from '../../ui/dom.ts';
 import { move, spring } from '../../ui/motion.ts';
 import { avatar } from '../../ui/players.ts';
@@ -13,6 +14,7 @@ export interface LobbyActions {
   start: () => void;
   /** The game, and so the colour at the top, has changed. */
   onTop: () => void;
+  teach: (choice: Choice) => void;
 }
 
 const isTouch = matchMedia('(pointer: coarse)');
@@ -46,7 +48,7 @@ export class LobbyView implements View {
         h('header', {}, this.title, this.text),
         h('div', { class: 'invite' }, codeTiles(room.code), this.shareButton()),
         this.list,
-        h('div', { class: 'go' }, this.games, this.change, this.start)));
+        h('div', { class: 'go' }, this.games, this.change, startRow(this.start, () => actions.teach(this.choice)))));
     this.update();
   }
 

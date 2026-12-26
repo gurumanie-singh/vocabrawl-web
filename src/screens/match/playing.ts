@@ -1,5 +1,6 @@
 import type { Game } from '../../games/game.ts';
 import { Room, type Round } from '../../match/room.ts';
+import type { Play } from '../../play/race.ts';
 import { RULE, TITLE } from '../../text.ts';
 import { MatchBar } from '../../ui/clock.ts';
 import { closeButton } from '../../ui/controls.ts';
@@ -16,7 +17,9 @@ import { LadderBoard } from '../boards/ladder.ts';
 import { ScrambleBoard } from '../boards/scramble.ts';
 import type { View } from '../match.ts';
 
-const BOARDS: Record<Game, new (room: Room, round: Round) => Board & { play: { tick(): void } }> = {
+type PlayBoard = Board & { readonly play: Play };
+
+export const BOARDS: Record<Game, new (room: Room, round: Round) => PlayBoard> = {
   crack: CrackBoard, duel: DuelBoard, scramble: ScrambleBoard, grid: GridBoard, ladder: LadderBoard, fuse: FuseBoard, blitz: BlitzBoard,
 };
 
@@ -24,7 +27,7 @@ const BOARDS: Record<Game, new (room: Room, round: Round) => Board & { play: { t
 export class PlayingView implements View {
   readonly el: HTMLElement;
   private readonly bar: MatchBar;
-  private readonly board: Board & { play: { tick(): void } };
+  private readonly board: PlayBoard;
   private readonly countdown: Countdown | null;
 
   constructor(room: Room, onLeave: () => void, onLift: () => void) {
