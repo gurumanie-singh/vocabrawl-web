@@ -3,13 +3,21 @@ import { ScrambleGame } from '../games/scramble.ts';
 import type { Room, Round } from '../match/room.ts';
 import { RacePlay } from './race.ts';
 
-/** Tapping letters into place in Scramble. */
-export class ScramblePlay extends RacePlay {
-  readonly game: ScrambleGame;
+/** Which tile lies where. */
+export interface Layout {
   /** The order the letter tiles are shown in, as positions in the puzzle. */
-  rack: number[] = [];
+  rack: number[];
   /** Tiles placed so far, in the order they were tapped. */
+  placed: number[];
+}
+
+/** Tapping letters into place in Scramble. */
+export class ScramblePlay extends RacePlay implements Layout {
+  readonly game: ScrambleGame;
+  rack: number[] = [];
   placed: number[] = [];
+  /** How the puzzle before this one was left, for the moment it takes to go. */
+  last: Layout = { rack: [], placed: [] };
   /** True for the moment a wrong word stays up before its letters go back. */
   private isClearing = false;
 
@@ -33,6 +41,7 @@ export class ScramblePlay extends RacePlay {
   }
 
   private deal(): void {
+    this.last = { rack: this.rack, placed: this.placed };
     this.rack = this.letters.map((_, index) => index);
     this.placed = [];
   }

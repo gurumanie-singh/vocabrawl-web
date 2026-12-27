@@ -6,6 +6,8 @@ import { RacePlay } from './race.ts';
 /** Changing one letter at a time in Ladder. */
 export class LadderPlay extends RacePlay {
   readonly game: LadderGame;
+  /** The words of the ladder before this one, for the moment it takes to go. */
+  lastChain: readonly string[] = [];
   /** The letter that will change next. */
   selected: number;
 
@@ -27,11 +29,14 @@ export class LadderPlay extends RacePlay {
 
   type(letter: string): void {
     if (!this.canPlay || !this.allows(letter)) return;
+    const { chain } = this.game;
     const outcome = this.game.change(this.selected, letter, this.room.bank.book);
     if (outcome.kind === 'notAWord') return this.refuse('Not a word');
     if (outcome.kind === 'unchanged') return;
     this.selected = this.firstDifference;
     if (outcome.kind === 'climbed') {
+      // The last step went onto it before the next ladder started one of its own.
+      this.lastChain = chain;
       this.scored(outcome.points, outcome.isUnderPar ? 'Under par  ' : '');
       if (this.game.isOver) this.finish();
     }
@@ -46,6 +51,7 @@ export class LadderPlay extends RacePlay {
   skip(): void {
     const route = this.game.current?.route;
     if (!this.canPlay || !route || !this.allows('/')) return;
+    this.lastChain = this.game.chain;
     this.game.skip();
     this.selected = this.firstDifference;
     this.show(route.join(' › '), 'plain');

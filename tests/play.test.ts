@@ -95,11 +95,16 @@ test('Scramble: letters go into place, and wrong words go back', () => {
   type(play, answer);
   expect(play.game.index).toBe(1);
   expect(room.progressOf('you').score).toBeGreaterThan(0);
+  // The word is whole while it leaves.
+  expect(play.last.placed.map((tile) => letters[tile]).join('')).toBe(answer);
+  expect(play.placed).toEqual([]);
   const before = [...play.rack];
   play.mix();
   expect([...play.rack].sort()).toEqual([...before].sort());
+  play.tap(1);
   play.skip();
   expect(play.game.index).toBe(2);
+  expect(play.last.placed).toEqual([1]);
   expect(play.notice!.text).toMatch(/^It was [A-Z]+$/);
 });
 
@@ -164,10 +169,14 @@ test('Ladder: up, back down, and on to the next', () => {
   }
   expect(play.game.index).toBe(1);
   expect(room.progressOf('you')).toMatchObject({ steps: 1 });
+  // It shows how it ended while it leaves.
+  expect(play.lastChain).toEqual(route);
+  expect(play.game.chain).toHaveLength(1);
   play.select(9);
   expect(play.selected).toBeLessThan(LadderGame.LETTERS);
   play.skip();
   expect(play.game.index).toBe(2);
+  expect(play.lastChain).toHaveLength(1);
   expect(play.notice!.text).toContain('›');
 });
 

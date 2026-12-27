@@ -1,5 +1,5 @@
 import type { Room, Round } from '../../match/room.ts';
-import { ScramblePlay } from '../../play/scramble.ts';
+import { type Layout, ScramblePlay } from '../../play/scramble.ts';
 import { h, onPress, setVars } from '../../ui/dom.ts';
 import { replace, shake } from '../../ui/motion.ts';
 import { GameBoard, isLetter } from './board.ts';
@@ -44,17 +44,23 @@ export class ScrambleBoard extends GameBoard<ScramblePlay> {
     this.table = table;
   }
 
-  protected draw(): void {
-    const { game, placed, rack, refusals } = this.play;
-    if (game.index !== this.shown) {
-      this.shown = game.index;
-      this.deal();
-    }
+  private arrange({ rack, placed }: Layout): void {
     this.tiles.forEach((tile, index) => {
       const slot = placed.indexOf(index);
       setVars(tile, { '--place': slot < 0 ? rack.indexOf(index) : slot });
       tile.classList.toggle('placed', slot >= 0);
     });
+  }
+
+  protected draw(): void {
+    const { game, last, refusals } = this.play;
+    if (game.index !== this.shown) {
+      // The word is whole as it leaves.
+      this.arrange(last);
+      this.shown = game.index;
+      this.deal();
+    }
+    this.arrange(this.play);
     if (refusals > this.refusals) shake(this.table!);
     this.refusals = refusals;
   }
