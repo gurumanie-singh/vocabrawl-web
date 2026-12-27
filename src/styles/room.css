@@ -182,7 +182,8 @@
   padding: 22px 0 0;
 }
 .pair {
-  --tile: clamp(84px, 16dvh, 128px);
+  --width: min(100vw - 40px - 2 * var(--beside), 520px);
+  --tile: min(clamp(84px, 16dvh, 128px), (var(--width) + 18px) / var(--count, 2) - 18px);
   align-self: center;
   justify-self: center;
   display: flex;
@@ -194,6 +195,63 @@
 }
 .pair .slot {
   font-size: calc(var(--tile) * 0.62);
+}
+/* Whoever has just left tips over and drops out. */
+.pair .gone {
+  rotate: 0deg;
+  transform-origin: 100% 100%;
+  animation: drop-out 0.6s ease-in 0.45s forwards;
+}
+.slot + .slot .gone {
+  animation-delay: 0.59s;
+}
+.slot + .slot + .slot .gone {
+  animation-delay: 0.73s;
+}
+@keyframes drop-out {
+  to {
+    opacity: 0;
+    rotate: 64deg;
+    translate: 0 340%;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pair .gone {
+    display: none;
+  }
+}
+
+/* Who has just left. In the gap between the way out and the clock, so it covers nothing. */
+.departures {
+  position: fixed;
+  z-index: 5;
+  top: calc(var(--above) + 5px);
+  left: 50%;
+  max-width: calc(100vw - 2 * (var(--beside) + 78px));
+  translate: -50% 0;
+  pointer-events: none;
+}
+.departures p {
+  display: flex;
+  align-items: center;
+  gap: 0.28em;
+  height: 38px;
+  padding: 0 14px;
+  border-radius: 13px;
+  background: var(--color);
+  color: var(--on);
+  /* Keeps it apart from whatever is behind, which can have the same colour. */
+  box-shadow: 0 0 0 3px var(--ground);
+  white-space: nowrap;
+}
+.departures .display {
+  margin-right: 3px;
+  font-size: 1.45rem;
+  line-height: 1;
+}
+.departures b:first-of-type {
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 /* Typing in a code. */
@@ -261,6 +319,9 @@
   .message {
     grid-template: minmax(0, 1fr) / 1fr 1fr;
     max-width: none;
+  }
+  .pair {
+    --width: calc(50vw - 40px - var(--beside));
   }
   .message h1 {
     font-size: 2.1rem;

@@ -65,7 +65,7 @@ Rooms from before yesterday are cleared away whenever somebody opens a new one. 
 
 A number deals the same puzzle here and on the iPhone, and bots with the same strength play it the same way. `tests/app.json` was written by the app's own code, and `tests/same-as-app.test.ts` compares. If the app's rules, word lists or lessons change, change them here too.
 
-The app plays online through Game Center, which browsers can't use, so people on the app and people here can't play each other yet. The messages are the same on both sides, so that could be added to the app later.
+Friends with the app join each other's rooms over the same Wi-Fi, and friends here over the internet, so the two can't play each other yet. A room works the same way on both sides, down to who takes over when somebody leaves, so that could be added to the app later.
 
 ## When the app is in the App Store
 

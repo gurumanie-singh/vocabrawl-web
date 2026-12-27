@@ -50,13 +50,23 @@ export const LEVEL: Record<BotLevel, { title: string; detail: string }> = {
 };
 
 /** Why someone isn't in an online room, and what to do about it. */
-export const ENDING: Record<Ending, { title: string; text: string }> = {
+export const ENDING: Record<Exclude<Ending, 'everyoneLeft'>, { title: string; text: string }> = {
   roomFull: { title: 'That room is full', text: `Rooms hold ${MAX_PLAYERS} players.` },
   differentVersion: { title: 'Different versions', text: 'One of you has an older copy of the game. Reload the page to get the newest.' },
   noSuchRoom: { title: 'No room there', text: 'Check the code, or ask for a new link. Rooms close after a day.' },
   connectionLost: { title: 'No connection', text: 'Check your Wi-Fi or signal and try again.' },
   openElsewhere: { title: 'Open in another tab', text: 'You’re in this room there. You can carry on here instead.' },
 };
+
+/** What the last one in a room is told, and which of the others were there. */
+export const deserted = (names: readonly string[], wasPlaying: boolean): { title: string; text: string } => ({
+  title: `${names.length === 1 ? names[0] : 'Everyone'} ${LEFT}`,
+  text: !wasPlaying ? 'You’re the only one left in the room.'
+    : names.length > 1 ? `${listed(names)} have gone, so the match is over.` : 'You’re the only one left, so the match is over.',
+});
+
+/** What anyone who isn't there any more has done. */
+export const LEFT = 'left';
 
 /** Ann, Ben and Cy. */
 export const listed = (names: readonly string[]): string => (names.length < 2 ? names.join() : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`);

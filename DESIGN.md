@@ -46,7 +46,8 @@ Boards are sized by the space that's left, with container units, so they fit any
 - **Learning never costs anyone their place.** A lesson opens on top of the page, also in a room, and closes by itself when the match starts.
 - **Games on a shared screen don't count as your results.** Nobody knows whose they'd be.
 - **A link is a place to meet.** Whoever opens it first waits there, whoever comes late plays from the next round, and it still works after everyone has gone home, until the room is cleared away a day later.
-- **Nobody has to stay for the others to keep playing.** If whoever opened the room leaves, the next in line runs it, and nobody notices.
+- **Nobody has to stay for the others to keep playing.** If whoever opened the room leaves, the next in line runs it.
+- **Nobody is left wondering.** When a player leaves, the others read who it was, at the top and in that player's colour, and play on. The last one gets a quiet screen that says everyone left, with one button home. Someone who only goes quiet is waited for first, because their phone may just be locked.
 - **Leaving an online match asks first**, because it's the only thing here that spoils somebody else's game.
 - **Colour runs to the edge of the glass.** Safari paints behind the clock in the colour of whatever is pinned to the top of the page, so coloured screens are pinned, and pages with a coloured top have a sliver of it (`edge` in `src/ui/theme.ts`).
 - **Nothing sits under the camera or the home bar**, upright or sideways. `--above`, `--below` and `--beside` say how much room those take.

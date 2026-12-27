@@ -29,8 +29,7 @@ export const PRIVACY: readonly Passage[] = [
     title: 'Playing with others in the app',
     text: [
       ['On the same Wi-Fi, your phones talk to each other directly, which is why the app asks about your local network. While your room is open, other devices on that network can see that there is one, but not who’s in it.'],
-      ['Online matches go through Apple’s Game Center, under ', ['Apple’s privacy policy', 'https://www.apple.com/legal/privacy/'], '.'],
-      ['Either way, the others in your match see your name, your mark and how you’re doing, and in Duel and Fuse the words you play. If you haven’t typed a name, they see your Game Center nickname. We never get any of this, and the app doesn’t keep it after the match.'],
+      ['The others in your room see your name, your mark and how you’re doing, and in Duel and Fuse the words you play. None of it goes over the internet, we never get any of it, and the app doesn’t keep it after the match.'],
     ],
   },
   {

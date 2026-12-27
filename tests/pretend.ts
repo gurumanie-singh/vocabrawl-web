@@ -148,6 +148,8 @@ class PretendWire implements Wire {
       });
     }
     this.network.later(this.network.delay(), () => {
+      // A page takes whatever it was still saying with it.
+      if (this.isDone) return;
       this.network.change(this.id, { says, at: this.network.now, hasClosed: false });
       this.network.later(this.network.delay(), () => {
         this.isSpeaking = false;

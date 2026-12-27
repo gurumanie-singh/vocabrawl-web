@@ -910,6 +910,11 @@
   .handoff .words {
     padding-left: 22px;
   }
+  /* The way out and the clock are over on that side. */
+  .scene ~ .departures {
+    left: calc(50% + min(100vw, 940px) / 4);
+    max-width: calc(min(50vw, 470px) - var(--beside) - 140px);
+  }
 }
 /* With Safari's buttons above the page, and its tabs. */
 @media (max-height: 330px) and (min-width: 560px) {

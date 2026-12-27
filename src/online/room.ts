@@ -1,4 +1,4 @@
-import { isTurnBased, MAX_PLAYERS, minimumPlayers, type Progress } from '../games/game.ts';
+import { isTurnBased, MAX_PLAYERS, minimumPlayers, type Progress, TIME_LIMIT } from '../games/game.ts';
 import type { TurnGame, TurnMove } from '../games/turns.ts';
 import { distinct, seat, type Seat } from '../match/players.ts';
 import { brawl, Room, type RoomOptions } from '../match/room.ts';
@@ -9,7 +9,7 @@ import {
 import { type Heard, NoSuchRoom, type Wire } from './wire.ts';
 
 /** Why this page isn't in the room any more. */
-export type Ending = Refusal | 'noSuchRoom' | 'connectionLost' | 'openElsewhere';
+export type Ending = Refusal | 'everyoneLeft' | 'noSuchRoom' | 'connectionLost' | 'openElsewhere';
 
 export interface OnlineOptions extends Pick<RoomOptions, 'bank' | 'clock' | 'makeSeed' | 'onFinish'> {
   wire: Wire;
@@ -36,7 +36,7 @@ export const setupFor = (choice: Choice, seed: number): Pick<RoomOptions, 'games
  * One of them runs it, to begin with whoever opened it. That page alone decides what counts, and
  * tells the others, who only send back their own part. If it goes away, the next in line carries on
  * from the last picture everyone was sent. So nobody has to stay for the others to keep playing, and
- * there's no server that knows the rules.
+ * there's no server that knows the rules. A match is only over early when there's just one player left.
  *
  * Like any room, it never starts timers of its own. `tick()` moves it forward.
  */
@@ -47,11 +47,14 @@ export class OnlineRoom extends Room {
   static readonly AWAY_AFTER = 7;
   /** How long somebody who's away can take over their turn. */
   static readonly AWAY_TURN = 8;
+  /** Whoever leaves says so. This is for whoever just goes quiet. */
   static readonly GONE_AFTER = 16;
   /** Before a match there's time to switch to another app and send someone the link. */
   static readonly GONE_FROM_LOBBY_AFTER = 60;
   /** For somebody whose page has closed. A reload only takes a moment. */
   static readonly GONE_AFTER_CLOSING = 6;
+  /** Without them the match would be over, so they get longer to come back. */
+  static readonly LAST_ONE = 2;
   /** Nobody can hold up a brawl for longer than this by not looking at the scores. */
   static readonly NEXT_ROUND_AFTER = 14;
   static readonly GIVE_UP_AFTER = 40;
@@ -63,6 +66,8 @@ export class OnlineRoom extends Room {
   /** Whoever runs the room, once this page has heard from them. */
   hostID: string | null = null;
   ending: Ending | null = null;
+  /** Everyone who has left so far, the latest one last. */
+  readonly departures: Seat[] = [];
   /** This player's word, sent but not yet confirmed. */
   pending: MoveRequest | null = null;
 
@@ -84,6 +89,10 @@ export class OnlineRoom extends Room {
   private hasLeft = false;
   private readonly heardAt = new Map<string, number>();
   private readonly closed = new Set<string>();
+  /** Whoever has said goodbye. The host may not have heard it yet. */
+  private readonly parted = new Set<string>();
+  /** Everyone who has been here at the same time as this player. */
+  private readonly met = new Set<string>();
   /** The latest word from everyone who doesn't run the room, in case this page has to. */
   private readonly guests = new Map<string, Update>();
   private readonly refused = new Map<string, Refusal>();
@@ -141,6 +150,21 @@ export class OnlineRoom extends Room {
   /** Everyone who hasn't left. */
   get present(): Seat[] {
     return this.seats.filter(({ presence }) => presence !== 'gone');
+  }
+
+  /** The same, apart from this player. */
+  get company(): Seat[] {
+    return this.present.filter(({ id }) => id !== this.me);
+  }
+
+  /** The others in the room, the ones who have left included. */
+  get others(): Seat[] {
+    return this.seats.filter(({ id }) => id !== this.me);
+  }
+
+  /** How everyone sees this player, which can be changed a little to tell them apart. */
+  get myMark(): number {
+    return this.mySeat?.mark ?? this.newcomer.mark;
   }
 
   /** What was picked on the home page. */
@@ -245,7 +269,7 @@ export class OnlineRoom extends Room {
     if (this.hasLeft) return;
     this.hasLeft = true;
     this.ending = reason;
-    this.wire.leave(reason !== 'openElsewhere');
+    this.wire.leave(reason !== 'openElsewhere' && reason !== 'everyoneLeft');
   }
 
   // Time
@@ -261,6 +285,7 @@ export class OnlineRoom extends Room {
     if (this.silence > OnlineRoom.GIVE_UP_AFTER) return this.end('connectionLost');
 
     this.watch(now);
+    if (this.ending) return;
     if (this.hostID === null) this.chooseHost(now);
     if (this.isHost) {
       this.run(now);
@@ -313,9 +338,7 @@ export class OnlineRoom extends Room {
   /** Starts the next round once everyone has seen the scores, or after a while. */
   private advanceIfReady(now: number): void {
     const isOverdue = !this.isLastRound && now - this.scoresShownAt >= OnlineRoom.NEXT_ROUND_AFTER;
-    if (this.waitingFor.length > 0 && !isOverdue) return;
-    if (this.present.length < 2) this.backToLobby();
-    else this.advance();
+    if (this.waitingFor.length === 0 || isOverdue) this.advance();
   }
 
   /** Someone would like to come in. */
@@ -409,7 +432,10 @@ export class OnlineRoom extends Room {
   private hear({ from, says, age, hasClosed }: Heard): void {
     if (this.hasLeft) return;
     const now = this.clock(), at = now - age;
-    if (says === null) return this.markGone(from, now);
+    if (says === null) {
+      this.parted.add(from);
+      return this.markGone(from, now, true);
+    }
     // This page, in another tab.
     if (from === this.me && this.enteredAt !== null) return this.end('openElsewhere');
     const message = decode(says, from);
@@ -419,8 +445,10 @@ export class OnlineRoom extends Room {
 
     // After being cut off, a page hears again what was said before.
     this.heardAt.set(from, Math.max(at, this.heardAt.get(from) ?? -Infinity));
+    this.parted.delete(from);
     if (hasClosed) this.closed.add(from);
     else this.closed.delete(from);
+    if (!hasClosed && age < OnlineRoom.AWAY_AFTER) this.met.add(from);
     if (message.snapshot) this.follow(message.snapshot, at);
     else if (!hasClosed && age < OnlineRoom.AWAY_AFTER) this.listenTo(message.update, from);
   }
@@ -466,8 +494,11 @@ export class OnlineRoom extends Room {
 
   /** Brings this screen in line with what the host sees. `at` is when that was. */
   private take({ seats, setup, phase, round }: Snapshot, at: number): void {
-    const { phase: before, round: { id }, isReady } = this;
+    const { phase: before, round: { id }, isReady, company } = this;
     this.seats = seats.map(asSeat);
+    for (const other of this.seats) if (this.parted.has(other.id)) other.presence = 'gone';
+    // Whoever is missing now, or has gone, has left since the last picture.
+    for (const old of company) if (!this.present.some((other) => other.id === old.id)) this.note(old);
     this.games = setup.games;
     this.isMix = setup.isMix;
     if (round) this.takeRound(round, at);
@@ -546,10 +577,16 @@ export class OnlineRoom extends Room {
     this.scoresShownAt = now;
     for (const other of this.seats) {
       if (other.id === this.me) other.presence = 'here';
-      else if (other.skill === null && now - (this.heardAt.get(other.id) ?? -Infinity) > OnlineRoom.GONE_AFTER) other.presence = 'gone';
+      else if (other.skill === null && other.presence !== 'gone' && now - (this.heardAt.get(other.id) ?? -Infinity) > OnlineRoom.GONE_AFTER) {
+        other.presence = 'gone';
+        this.note(other);
+      }
     }
-    // A match that this player has no part in, with nobody left to finish it.
-    if (this.phase !== 'gathering' && !this.isPlaying && this.present.every(({ id }) => id === this.me)) this.backToLobby();
+    // Nobody is left to finish this match with. If this player never saw them, it's an old one.
+    if (this.phase !== 'gathering' && this.company.length === 0) {
+      if (this.departures.length > 0) return this.endAlone();
+      this.backToLobby();
+    }
     // Came in just now, so nobody has given this player a chair yet.
     if (!this.mySeat) this.admit(this.myPart());
     this.prepareBots();
@@ -563,23 +600,54 @@ export class OnlineRoom extends Room {
     if (!snapshot || (this.hostID !== null && snapshot.term <= this.term)) return;
     this.term = snapshot.term;
     this.take(snapshot, at);
+    // After a reload, the others were here a moment ago.
+    if (now - at < OnlineRoom.GONE_AFTER) for (const { id } of this.company) this.met.add(id);
     this.takeOver(now);
-    if (this.present.length < 2) this.backToLobby();
   }
 
   // Who is still here
 
-  private markGone(id: string, now: number): void {
+  private markGone(id: string, now: number, hasSaidGoodbye = false): void {
     this.guests.delete(id);
     this.refused.delete(id);
     const theirs = this.seats.find((other) => other.id === id);
     if (theirs && theirs.presence !== 'gone') {
       theirs.presence = 'gone';
+      this.needsSend = true;
+      this.note(theirs);
+      // Nobody is left to play with. Before a match, whoever opened the room still waits in it, and so does
+      // everyone else unless it's certain that no one is coming back.
+      const isOver = this.phase !== 'gathering' || (hasSaidGoodbye && !this.rank.created);
+      if (isOver && this.company.length === 0) {
+        if (this.met.has(id)) return this.endAlone();
+        if (this.isHost) return this.backToLobby();
+      }
       // Before a match, there's no reason to keep an empty chair.
       if (this.phase === 'gathering') this.seats.splice(this.seats.indexOf(theirs), 1);
-      this.needsSend = true;
     }
     if (id === this.hostID) this.replaceHost(now);
+  }
+
+  /** Lets the screen say that someone has left, if this player ever saw them. */
+  private note(theirs: Seat): void {
+    if (this.met.has(theirs.id)) this.departures.push(theirs);
+  }
+
+  private endAlone(): void {
+    // The room stays behind for whoever comes late, and there's nobody else to describe it.
+    if (!this.isHost && this.mySeat) {
+      this.hostID = this.me;
+      this.term += 1;
+    }
+    // This player had already done their part, so they still get to see how it went.
+    if (this.phase === 'playing' && this.hasDoneMyPart) this.finish();
+    this.end('everyoneLeft');
+  }
+
+  /** True when nothing that this player does can change the round any more. */
+  private get hasDoneMyPart(): boolean {
+    if (!this.isPlaying) return false;
+    return this.turnGame?.isOver ?? (this.progressOf(this.me).isFinished || this.elapsed >= TIME_LIMIT[this.round.game]);
   }
 
   /** The host keeps an eye on everyone, and everyone keeps an eye on the host. */
@@ -592,7 +660,8 @@ export class OnlineRoom extends Room {
       // In a lobby, whatever was said before this player came in doesn't count against anyone.
       const quiet = now - (isWaiting ? Math.max(this.heardAt.get(id)!, this.enteredAt!) : this.heardAt.get(id)!);
       const patience = hasClosed ? OnlineRoom.GONE_AFTER_CLOSING : isWaiting ? OnlineRoom.GONE_FROM_LOBBY_AFTER : OnlineRoom.GONE_AFTER;
-      if (quiet > patience) return this.markGone(id, now);
+      const isLast = !isWaiting && this.company.length === 1 && this.met.has(id);
+      if (quiet > patience * (isLast ? OnlineRoom.LAST_ONE : 1)) return this.markGone(id, now);
       const theirs = this.seats.find((other) => other.id === id);
       if (theirs?.presence === 'here' && (hasClosed || now - this.heardAt.get(id)! > OnlineRoom.AWAY_AFTER)) {
         theirs.presence = 'away';

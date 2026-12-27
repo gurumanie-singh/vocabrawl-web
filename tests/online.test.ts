@@ -177,64 +177,144 @@ describe('coming in', () => {
   });
 });
 
+/** Who a page has said goodbye to, by the look of its notices. */
+const told = ({ room }: Page): string[] => room.departures.map(({ name }) => name);
+
 describe('when someone leaves', () => {
-  test.each(GAMES)('%s: the other one wins, and can wait for them to come back', async (game) => {
+  const WAYS = [['leaves', 1], ['closes', 14], ['crashes', 36]] as const;
+
+  function go(page: Page, how: string): void {
+    if (how === 'leaves') page.leave();
+    else page.vanish(how === 'closes');
+  }
+
+  test.each(GAMES)('%s for two: the other one is told, and the match is over', async (game) => {
     for (const victim of [0, 1]) {
-      for (const how of ['leaves', 'closes', 'crashes']) {
+      for (const [how, most] of WAYS) {
         const network = await started(2, game, 500 + victim);
         network.pass(8);
-        const page = network.pages[victim]!, { room } = network.pages[1 - victim]!;
-        if (room.phase !== 'playing') continue;
-        if (how === 'leaves') page.leave();
-        else page.vanish(how === 'closes');
-        finish(network, `${game}, player ${victim + 1} ${how}`, 400);
-        expect(room.isHost).toBe(true);
-        expect(room.round.standings[0]).toMatchObject({ id: room.me, place: 1 });
-        expect(room.round.standings[1]).toMatchObject({ left: true, points: 0 });
-        // They'd like another game, so they wait where friends come in.
-        network.pages[1 - victim]!.wantsMore = true;
-        expect(network.until(() => room.phase === 'gathering', 10)).toBe(true);
-        expect(room.seats.map(({ id }) => id)).toEqual([room.me]);
-        const back = await network.add().enter();
-        network.pass(3);
-        room.start();
-        network.pass(2);
-        expect(back.room.phase).toBe('playing');
+        const other = network.pages[1 - victim]!, { room } = other;
+        // It has to be this player's leaving that ends it.
+        other.isPlaying = false;
+        if (room.phase !== 'playing' || room.progressOf(room.me).isFinished) continue;
+        go(network.pages[victim]!, how);
+        expect(network.until(() => room.ending !== null || room.phase === 'scores', most), `${game}, player ${victim + 1} ${how}`).toBe(true);
+        // Left to themselves, they may lose every turn before it's certain that nobody is coming back.
+        if (room.phase === 'scores') continue;
+        expect(room.ending).toBe('everyoneLeft');
+        expect(room.others.map(({ name }) => name)).toEqual([`player${victim + 1}`]);
+        expect(told(other)).toEqual([`player${victim + 1}`]);
+        // A match that was cut short doesn't count.
+        expect(other.finished).toBe(0);
       }
     }
   });
 
-  test('whoever runs the room vanishes, and the others carry on', async () => {
-    for (const [index, game] of (['crack', 'duel', 'grid', 'fuse', 'brawl'] as const).entries()) {
-      for (const how of ['leaves', 'closes', 'crashes']) {
-        const network = await started(3 + (index % 2), game, 300 + index);
-        network.pass(12);
-        if (how === 'leaves') network.pages[0]!.leave();
-        else network.pages[0]!.vanish(how === 'closes');
-        finish(network, `${game}, host ${how}`);
-        agree(network, `${game}, host ${how}`);
-        for (const { room } of network.open) expect(room.seats.find(({ id }) => id === 'player1')?.presence ?? 'gone').toBe('gone');
-      }
+  test('someone who had already finished still sees the results', async () => {
+    for (const victim of [0, 1]) {
+      const network = await started(2, 'crack', 530 + victim);
+      const other = network.pages[1 - victim]!, { room } = other;
+      network.pages[victim]!.isPlaying = false;
+      expect(network.until(() => room.progressOf(room.me).isFinished, 200)).toBe(true);
+      network.pages[victim]!.leave();
+      network.pass(1);
+      expect(room).toMatchObject({ phase: 'scores', ending: 'everyoneLeft' });
+      expect(room.round.standings[0]).toMatchObject({ id: room.me, place: 1 });
+      expect(room.round.standings[1]).toMatchObject({ left: true, points: 0 });
+      expect(other.finished).toBe(1);
     }
   });
 
-  test('saying goodbye is noticed at once', async () => {
-    const network = await started(3, 'crack', 77);
-    network.pass(5);
-    network.pages[1]!.leave();
-    network.pass(1);
-    for (const { room } of network.open) expect(room.seat('player2').presence).toBe('gone');
-  });
-
-  test('before the match, a chair is taken away', async () => {
-    const network = await gather(3, 'crack', 78);
-    network.pages[2]!.leave();
-    network.pass(1);
-    expect(network.pages[1]!.room.seats).toHaveLength(2);
+  test('leaving from the scores doesn’t take them away from the other', async () => {
+    const network = await started(2, 'scramble', 535);
+    finish(network);
     network.pages[0]!.leave();
+    network.pass(1);
+    expect(network.pages[1]!.room).toMatchObject({ phase: 'scores', ending: 'everyoneLeft' });
+    expect(network.pages[1]!.finished).toBe(1);
+  });
+
+  test.each(GAMES)('%s for more: everyone is told who, and they play on', async (game) => {
+    for (const [index, [how, most]] of WAYS.entries()) {
+      const count = 3 + (index % 2), leaver = (GAMES.indexOf(game) + index) % count;
+      const network = await started(count, game, 300 + index);
+      network.pass(8);
+      const what = `player ${leaver + 1} of ${count} ${how}`, { round } = network.pages[(leaver + 1) % count]!.room;
+      go(network.pages[leaver]!, how);
+      network.until(() => network.open.every((page) => told(page).length > 0), most);
+      for (const page of network.open) {
+        expect(told(page), what).toEqual([`player${leaver + 1}`]);
+        expect(page.room.ending, what).toBeNull();
+      }
+      finish(network, what);
+      agree(network, what);
+      expect(network.open, what).toHaveLength(count - 1);
+      for (const page of network.open) {
+        expect(told(page), what).toHaveLength(1);
+        expect(page.room.seats.find(({ id }) => id === `player${leaver + 1}`)?.presence ?? 'gone', what).toBe('gone');
+        expect(page.room.round.id, what).toBe(round.id);
+      }
+    }
+  });
+
+  test('one after the other, until everyone has', async () => {
+    for (let seed = 1; seed <= 12; seed++) {
+      const count = 3 + (seed % 2);
+      const network = await started(count, seed % 3 === 0 ? 'duel' : 'grid', 560 + seed);
+      const order = network.random.shuffled(network.pages);
+      const last = order.pop()!;
+      for (const page of order) {
+        network.pass(0.2 + network.random.unit() * 12);
+        page.leave();
+      }
+      network.pass(2);
+      expect(last.room.ending, `match ${seed}`).toBe('everyoneLeft');
+      expect(told(last).sort()).toEqual(order.map(({ id }) => id).sort());
+      expect(last.room.others.map(({ id }) => id).sort()).toEqual(order.map(({ id }) => id).sort());
+    }
+  });
+
+  test('before a match', async () => {
+    // Whoever opened the room keeps waiting in it.
+    const two = await gather(2, 'crack', 77);
+    two.pages[1]!.leave();
+    two.pass(1);
+    expect(two.pages[0]!.room).toMatchObject({ phase: 'gathering', ending: null });
+    expect(two.pages[0]!.room.seats).toHaveLength(1);
+    expect(told(two.pages[0]!)).toEqual(['player2']);
+
+    // If it's them who leave, the next in line runs it.
+    const three = await gather(3, 'ladder', 78);
+    three.pages[0]!.leave();
+    three.pass(2);
+    agree(three);
+    expect(three.pages[1]!.room).toMatchObject({ choice: 'ladder', phase: 'gathering', ending: null });
+    expect(three.open.filter(({ room }) => room.canStart)).toHaveLength(1);
+    for (const page of three.open) expect(told(page)).toEqual(['player1']);
+
+    // Nobody waits alone in somebody else's room.
+    three.pages[1]!.leave();
+    three.pass(2);
+    expect(three.pages[2]!.room.ending).toBe('everyoneLeft');
+    expect(told(three.pages[2]!)).toEqual(['player1', 'player2']);
+  });
+
+  test('coming back by the link finds the room again', async () => {
+    const network = await started(2, 'fuse', 79);
+    network.pass(10);
+    network.pages[0]!.leave();
+    network.pass(3);
+    expect(network.pages[1]!.room.ending).toBe('everyoneLeft');
+    const back = await network.add().enter();
+    network.pass(9);
+    // An old match, and nobody they ever saw, so there's nothing to be told.
+    expect(back.room).toMatchObject({ isHost: true, choice: 'fuse', phase: 'gathering', ending: null });
+    expect(told(back)).toEqual([]);
+    const friend = await network.add().enter();
+    network.pass(3);
+    back.room.start();
     network.pass(2);
-    expect(network.pages[1]!.room).toMatchObject({ isHost: true, choice: 'crack', phase: 'gathering' });
-    expect(network.pages[1]!.room.seats).toHaveLength(1);
+    expect(friend.room.phase).toBe('playing');
   });
 });
 
@@ -350,7 +430,33 @@ describe('phones', () => {
     network.pages[1]!.goOffline(300);
     network.pass(60);
     expect(network.pages[1]!.room.ending).toBe('connectionLost');
-    expect(network.pages[0]!.room.ending).toBeNull();
+    expect(told(network.pages[1]!)).toEqual([]);
+    expect(network.pages[0]!.room.ending).toBe('everyoneLeft');
+  });
+
+  test('looking at something else for half a minute doesn’t end a match for two', async () => {
+    for (const victim of [0, 1]) {
+      const network = await started(2, 'grid', 755);
+      network.pass(8);
+      network.pages[victim]!.sleep(24);
+      network.pass(30);
+      expect(network.pages.map(({ room }) => room.ending)).toEqual([null, null]);
+      finish(network);
+      agree(network);
+      expect(network.pages[0]!.room.round.left.size).toBe(0);
+    }
+  });
+
+  test('away for longer in a match for more: they come back as a guest', async () => {
+    const network = await started(3, 'brawl', 756);
+    network.pass(5);
+    network.pages[0]!.sleep(26);
+    network.pass(22);
+    for (const page of network.pages.slice(1)) expect(told(page)).toEqual(['player1']);
+    network.pass(10);
+    agree(network);
+    expect(network.pages[0]!.room).toMatchObject({ isHost: false, ending: null });
+    expect(network.pages[1]!.room.seats.map(({ presence }) => presence)).toEqual(['here', 'here', 'here']);
   });
 });
 
@@ -394,6 +500,18 @@ describe('reloading the page', () => {
       finish(network);
       agree(network);
     }
+  });
+
+  test('while the other one leaves', async () => {
+    const network = await started(2, 'duel', 24);
+    network.pass(10);
+    network.pages[0]!.vanish();
+    network.pages[1]!.leave();
+    network.pass(1);
+    const page = await reload(network, 0, 0);
+    expect(network.until(() => page.room.ending !== null, 40)).toBe(true);
+    expect(page.room.ending).toBe('everyoneLeft');
+    expect(told(page)).toEqual(['player2']);
   });
 
   test('alone, before anyone has come in', async () => {
@@ -496,7 +614,7 @@ describe('nonsense', () => {
 
 // Many matches where things go wrong at random. Everyone has to reach an end of some kind.
 test('random trouble never leaves anyone stuck', async () => {
-  for (let seed = 1; seed <= 40; seed++) {
+  for (let seed = 1; seed <= 150; seed++) {
     const random = new SeededRandom(seed, 'trouble');
     const count = 2 + random.int(3);
     const network = await started(count, random.pick(['brawl', ...GAMES] as const)!, 5000 + seed, random.pick([GOOD, POOR, AWFUL])!);
@@ -520,5 +638,11 @@ test('random trouble never leaves anyone stuck', async () => {
       || (network.open.every(({ room }) => room.phase === 'gathering') && network.disagreements.length === 0), 2400);
     expect(isSettled, `match ${seed} got stuck: ${states(network)}`).toBe(true);
     if (network.open.length > 1) agree(network, `match ${seed}`);
+    // Whoever is out of the room was told why, and nobody plays on alone.
+    network.pass(40);
+    for (const { room, isGone, id } of network.pages) {
+      if (isGone || room.ending || room.phase === 'gathering') continue;
+      expect(room.company.length, `match ${seed}: ${id} is alone in ${states(network)}`).toBeGreaterThan(0);
+    }
   }
-});
+}, 60_000);

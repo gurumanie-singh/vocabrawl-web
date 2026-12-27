@@ -78,7 +78,7 @@ test('the privacy policy can be read without running any code', () => {
     }
   }
   const said = JSON.stringify(PRIVACY);
-  for (const word of ['Game Center', 'Firebase', 'GitHub', 'local network', CONTACT]) expect(said).toContain(word);
+  for (const word of ['Firebase', 'GitHub', 'local network', CONTACT]) expect(said).toContain(word);
 });
 
 test('the page for a wrong address finds its files from anywhere', () => {

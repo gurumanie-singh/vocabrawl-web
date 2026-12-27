@@ -5,7 +5,7 @@ import type { Seat } from '../../match/players.ts';
 import type { Room } from '../../match/room.ts';
 import { OnlineRoom } from '../../online/room.ts';
 import { record } from '../../store/record.ts';
-import { capitalized, number, result, summary, TITLE } from '../../text.ts';
+import { capitalized, deserted, number, result, summary, TITLE } from '../../text.ts';
 import { closeButton } from '../../ui/controls.ts';
 import { h, setText } from '../../ui/dom.ts';
 import { isStill } from '../../ui/motion.ts';
@@ -24,6 +24,7 @@ export class ScoresView implements View {
   /** Online, something is said about the others here. */
   private readonly others = h('p', { class: 'others', role: 'status' });
   private readonly change: HTMLButtonElement;
+  private readonly done: HTMLButtonElement;
 
   constructor(private readonly room: Room, private readonly actions: { leave: () => void; done: () => void; next: () => void; change: () => void }) {
     const { leave, done, next, change } = actions;
@@ -31,6 +32,7 @@ export class ScoresView implements View {
     const isAlone = room.round.standings.length === 1;
     this.next = h('button', { type: 'button', class: 'button main', onclick: next });
     this.change = h('button', { type: 'button', class: 'quiet-button', onclick: change }, 'Change game');
+    this.done = h('button', { type: 'button', class: 'quiet-button', onclick: done }, 'Done');
     this.top = h('section', { class: 'result' }, edge(),
       closeButton(room.isLastRound ? done : leave),
       h('div', { class: 'winners', 'aria-hidden': 'true' }, ...winners.slice(0, 3).map((seat) => avatar(seat.mark))),
@@ -40,8 +42,7 @@ export class ScoresView implements View {
       h('div', { class: 'details' },
         !isAlone && h('ol', {}, ...this.rows()),
         this.answers(),
-        h('div', { class: 'go' }, this.next, this.others, this.change,
-          room.isLastRound && h('button', { type: 'button', class: 'quiet-button', onclick: done }, 'Done'))),
+        h('div', { class: 'go' }, this.next, this.others, this.change, this.done)),
       this.isYours(winners) && !isAlone && !isStill() && confetti());
     this.update();
   }
@@ -50,21 +51,34 @@ export class ScoresView implements View {
   update(): void {
     const { room } = this;
     const online = room instanceof OnlineRoom ? room : null;
+    if (online?.ending === 'everyoneLeft') return this.part(online);
     const waitingFor = online?.waitingFor.filter(({ id }) => id !== online.me) ?? [];
     this.next.disabled = online?.isReady ?? false;
     setText(this.next, this.next.disabled ? `Waiting for ${waitingFor.length === 1 ? waitingFor[0]!.name : 'the others'}` : room.isLastRound ? 'Play again' : 'Next round');
     const seconds = online?.startsIn;
-    setText(this.others, !online ? '' : !online.isConnected ? 'Reconnecting'
-      : typeof seconds === 'number' ? `Starts by itself in ${Math.ceil(seconds)}`
-      : online.present.length < 2 ? 'Everyone else has left' : '');
+    setText(this.others, !online ? '' : !online.isConnected ? 'Reconnecting' : typeof seconds === 'number' ? `Starts by itself in ${Math.ceil(seconds)}` : '');
     this.others.hidden = this.others.textContent === '';
     this.change.hidden = !online?.isHost || !room.isLastRound;
+    this.done.hidden = !room.isLastRound;
+  }
+
+  /** Nobody is left to play another round with. */
+  private part({ others, isLastRound }: OnlineRoom): void {
+    if (this.next.hidden) return;
+    const { title } = deserted(others.map(({ name }) => name), true);
+    setText(this.others, isLastRound ? `${title}.` : `${title}, so the match is over.`);
+    this.others.hidden = false;
+    this.next.hidden = this.change.hidden = true;
+    setText(this.done, 'Back to home');
+    this.done.className = 'button main';
+    this.done.hidden = false;
   }
 
   key(key: string): boolean {
     // Not straight away: it may have been meant for the game that just ended.
     if (key !== 'Enter' || this.next.disabled || performance.now() - this.shownAt < 1000) return false;
-    this.actions.next();
+    if (this.next.hidden) this.actions.done();
+    else this.actions.next();
     return true;
   }
 
