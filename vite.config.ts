@@ -1,5 +1,6 @@
 import { defineConfig, type Plugin } from 'vite';
 import { SERVERS } from './src/online/servers.ts';
+import { type Piece, PRIVACY, SUMMARY } from './src/privacy.ts';
 import { APP_STORE_ID, pageDescription, pageTitle, PRIVATE, type Route, ROUTES, SITE } from './src/site.ts';
 
 // What the published pages may use: their own files, and nothing else. No scripts written into the
@@ -47,8 +48,16 @@ function head(route: Route): string {
   ].filter(Boolean).join('\n    ');
 }
 
+const written = (piece: Piece): string => (typeof piece === 'string' ? safe(piece) : `<a href="${safe(piece[1])}">${safe(piece[0])}</a>`);
+
+/** The whole privacy policy. The App Store links to it, so nothing should have to run first. */
+const policy = (): string => [
+  `<h1>Privacy</h1><p>${safe(SUMMARY)}</p>`,
+  ...PRIVACY.map(({ title, text }) => `<h2>${safe(title)}</h2>${text.map((line) => `<p>${line.map(written).join('')}</p>`).join('')}`),
+].join('\n      ');
+
 /** What the page is about, for readers and search engines that don't run the games. */
-const about = (route: Route): string => `<p>${safe(pageDescription(route))}</p>`;
+const about = (route: Route): string => (route === 'privacy' ? policy() : `<p>${safe(pageDescription(route))}</p>`);
 
 /** Writes a real page for every address, so links, bookmarks and search engines all work. */
 function pages(): Plugin {

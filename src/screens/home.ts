@@ -4,6 +4,7 @@ import { APP_STORE_LINK, type Route } from '../site.ts';
 import { record } from '../store/record.ts';
 import { type Choice, CHOICES, RULE, TITLE } from '../text.ts';
 import { Art } from '../ui/art.ts';
+import { isPlain, pageLink } from '../ui/controls.ts';
 import { h, setVars } from '../ui/dom.ts';
 import { isStill } from '../ui/motion.ts';
 import { avatar } from '../ui/players.ts';
@@ -24,7 +25,7 @@ export class HomeScreen implements Screen {
         h('a', { class: 'you', href: router.address('you'), 'aria-label': 'Your results and settings', onclick: this.opens('you') }, avatar(record().mark))),
       h('nav', { class: 'tiles', 'aria-label': 'Games' }, ...CHOICES.map((choice, order) => this.tile(choice, order, choice === from)), this.joinTile()),
       h('footer', {},
-        h('a', { href: router.address('about'), onclick: this.opens('about') }, 'About'),
+        pageLink(router, 'about', 'About'), pageLink(router, 'privacy', 'Privacy'),
         APP_STORE_LINK && h('a', { href: APP_STORE_LINK }, 'Get the iPhone app')));
   }
 
@@ -77,5 +78,3 @@ export class HomeScreen implements Screen {
     clearInterval(this.stirring);
   }
 }
-
-const isPlain = (event: MouseEvent): boolean => !(event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button > 0);

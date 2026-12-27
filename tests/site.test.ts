@@ -5,7 +5,8 @@ import { fileURLToPath } from 'node:url';
 import { build } from 'vite';
 import { beforeAll, describe, expect, test } from 'vitest';
 import { SERVERS } from '../src/online/servers.ts';
-import { PRIVATE, ROUTES, SITE } from '../src/site.ts';
+import { PRIVACY, SUMMARY } from '../src/privacy.ts';
+import { CONTACT, PRIVATE, ROUTES, SITE } from '../src/site.ts';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const read = (name: string) => readFileSync(new URL(`../${name}`, import.meta.url), 'utf8');
@@ -41,7 +42,7 @@ describe('every page', () => {
     for (const [route, page] of pages()) {
       const up = route === 'home' ? './' : '../';
       expect(page).toContain(`data-root="${up}"`);
-      const links = [...page.matchAll(/(?:href|src)="(?!https:)([^"]+)"/g)].map(([, link]) => link!);
+      const links = [...page.matchAll(/(?:href|src)="(?!https:|mailto:)([^"]+)"/g)].map(([, link]) => link!);
       expect(links.length).toBeGreaterThan(6);
       for (const link of links) {
         expect(link.startsWith(up), `${route}: ${link}`).toBe(true);
@@ -64,6 +65,20 @@ describe('every page', () => {
       expect(page).not.toMatch(/<style|\sstyle="|\son\w+="|<script(?![^>]*\ssrc=)/);
     }
   });
+});
+
+test('the privacy policy can be read without running any code', () => {
+  const page = files.get('privacy/index.html')!.replaceAll('&amp;', '&');
+  expect(page).toContain(SUMMARY);
+  for (const { title, text } of PRIVACY) {
+    expect(page).toContain(`<h2>${title}</h2>`);
+    for (const piece of text.flat()) {
+      if (typeof piece === 'string') expect(page).toContain(piece);
+      else expect(page).toContain(`<a href="${piece[1]}">${piece[0]}</a>`);
+    }
+  }
+  const said = JSON.stringify(PRIVACY);
+  for (const word of ['Game Center', 'Firebase', 'GitHub', 'local network', CONTACT]) expect(said).toContain(word);
 });
 
 test('the page for a wrong address finds its files from anywhere', () => {

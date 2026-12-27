@@ -3,11 +3,11 @@ import nunito from '../notices/nunito.txt?url';
 import words from '../notices/words.txt?url';
 import type { Router } from '../router.ts';
 import { APP_STORE_LINK, CONTACT } from '../site.ts';
-import { closeButton } from '../ui/controls.ts';
+import { closeButton, pageLink } from '../ui/controls.ts';
 import { h } from '../ui/dom.ts';
 import type { Screen } from './screen.ts';
 
-/** What this is, what it remembers, and the notices that the authors of its parts ask to be shown. */
+/** What this is, how to get in touch, and the notices that the authors of its parts ask to be shown. */
 export class AboutScreen implements Screen {
   readonly el: HTMLElement;
   readonly top: Element;
@@ -22,9 +22,7 @@ export class AboutScreen implements Screen {
           APP_STORE_LINK && h('p', {}, 'The ', h('a', { href: APP_STORE_LINK }, 'iPhone app'), ' has the same games.')),
         h('section', {},
           h('h2', {}, 'Privacy'),
-          h('p', {}, 'There’s no account, no ads and no tracking. Your results and your last choices are kept in this browser and never sent anywhere. Clear the browser’s data for this site and they’re gone.'),
-          h('p', {}, 'When you play with friends online, everyone with the room’s link can see your name, your mark and how you’re doing in the game. That goes through Google’s Firebase, under a random number that says nothing about you. Rooms are cleared away once they’re a day old and somebody opens another.'),
-          h('p', {}, 'The site is hosted by GitHub, which ', h('a', { href: 'https://docs.github.com/en/pages/getting-started-with-github-pages/what-is-github-pages#data-collection' }, 'keeps visitors’ IP addresses'), ' for security. ', h('a', { href: 'https://firebase.google.com/support/privacy' }, 'Firebase does too'), ', for people who play online.')),
+          h('p', {}, 'There’s no account, no ads and no tracking. The ', pageLink(router, 'privacy', 'privacy policy'), ' says what happens to what you type and play.')),
         h('section', {},
           h('h2', {}, 'Words'),
           h('p', {}, 'The dictionary is built from SCOWL (Spell Checker Oriented Word Lists), collected by Kevin Atkinson. The definitions in Blitz were written for Vocabrawl.'),

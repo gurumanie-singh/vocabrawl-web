@@ -3,7 +3,7 @@ import { cleanName, MARKS } from '../match/players.ts';
 import type { Router } from '../router.ts';
 import { played, record, resetResults, update, won } from '../store/record.ts';
 import { number, TITLE } from '../text.ts';
-import { choiceRow, closeButton, nameField } from '../ui/controls.ts';
+import { choiceRow, closeButton, nameField, pageLink } from '../ui/controls.ts';
 import { h } from '../ui/dom.ts';
 import { move, spring } from '../ui/motion.ts';
 import { avatar } from '../ui/players.ts';
@@ -31,14 +31,7 @@ export class YouScreen implements Screen {
             onLook();
           },
         })),
-        h('p', {}, h('a', {
-          href: router.address('about'),
-          onclick: (event: MouseEvent) => {
-            if (event.metaKey || event.ctrlKey || event.shiftKey) return;
-            event.preventDefault();
-            router.open('about');
-          },
-        }, 'About Vocabrawl'))));
+        h('p', {}, pageLink(router, 'about', 'About Vocabrawl'))));
     this.draw();
   }
 

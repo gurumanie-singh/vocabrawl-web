@@ -1,5 +1,7 @@
 import { LONGEST_NAME } from '../match/players.ts';
 import type { Notice } from '../play/race.ts';
+import type { Router } from '../router.ts';
+import type { Route } from '../site.ts';
 import { h, setVars, svg } from './dom.ts';
 import { move, spring } from './motion.ts';
 
@@ -7,6 +9,17 @@ import { move, spring } from './motion.ts';
 export const closeButton = (onclick: () => void): HTMLButtonElement =>
   h('button', { type: 'button', class: 'close', 'aria-label': 'Close', onclick },
     svg('svg', { viewBox: '0 0 24 24', 'aria-hidden': 'true' }, svg('path', { d: 'M6 6l12 12M18 6 6 18' })));
+
+/** False for a click that asks for a new tab. */
+export const isPlain = (event: MouseEvent): boolean => !(event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button > 0);
+
+/** A few words that lead to another page of the site. */
+export const pageLink = (router: Router, route: Route, words: string): HTMLElement =>
+  h('a', { href: router.address(route), onclick: (event: MouseEvent) => {
+    if (!isPlain(event)) return;
+    event.preventDefault();
+    router.open(route);
+  } }, words);
 
 /** The button that starts things, and the way to learn the game next to it. */
 export const startRow = (start: HTMLElement, onTeach: () => void): HTMLElement =>

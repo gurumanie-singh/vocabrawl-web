@@ -47,6 +47,7 @@ Every push to `main` is tested and published to GitHub Pages by `.github/workflo
 | `src/screens/` | The pages, with one board per game in `boards/` |
 | `src/text.ts` | The wording |
 | `src/site.ts` | The address, and the title and description of every page |
+| `src/privacy.ts` | The privacy policy, for the site and the iPhone app. The App Store links to its page |
 
 Everything up to `src/lessons/` knows nothing about the page, so the rules, whole matches and every lesson can be tested without a browser. `tests/pretend.ts` even has a pretend network, with slow connections and people who vanish.
 

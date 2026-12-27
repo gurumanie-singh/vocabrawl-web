@@ -17,6 +17,7 @@ import { HomeScreen } from './screens/home.ts';
 import { InvitationScreen } from './screens/invitation.ts';
 import { LessonScreen } from './screens/lesson.ts';
 import { MatchScreen } from './screens/match.ts';
+import { PrivacyScreen } from './screens/privacy.ts';
 import type { Screen } from './screens/screen.ts';
 import { SetupScreen } from './screens/setup.ts';
 import { YouScreen } from './screens/you.ts';
@@ -57,6 +58,7 @@ function make(route: Route, from: Route | null): Screen {
   }
   if (route === 'you') return new YouScreen(router, tint);
   if (route === 'about') return new AboutScreen(router);
+  if (route === 'privacy') return new PrivacyScreen(router);
   return new HomeScreen(router, from);
 }
 
