@@ -1,3 +1,4 @@
+/// <reference types="vitest/config" />
 import { defineConfig, type Plugin } from 'vite';
 import { SERVERS } from './src/online/servers.ts';
 import { type Piece, PRIVACY, SUMMARY } from './src/privacy.ts';
@@ -91,4 +92,6 @@ export default defineConfig({
     rolldownOptions: { input: ['index.html', '404.html'] },
   },
   plugins: [pages()],
+  // Some tests play thousands of matches, and GitHub's computers take a few times longer over them than a laptop.
+  test: { testTimeout: 60_000 },
 });
