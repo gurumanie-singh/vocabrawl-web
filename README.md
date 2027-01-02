@@ -68,9 +68,9 @@ A number deals the same puzzle here and on the iPhone, and bots with the same st
 
 Friends with the app join each other's rooms over the same Wi-Fi, and friends here over the internet, so the two can't play each other yet. A room works the same way on both sides, down to who takes over when somebody leaves, so that could be added to the app later.
 
-## When the app is in the App Store
+## The App Store
 
-Put the number from its link in `APP_STORE_ID` in `src/site.ts`. The site then links to the app, and Safari on an iPhone offers to open it.
+`APP_STORE_ID` in `src/site.ts` is the number in the app's App Store link. The site links to the app with it, and Safari on an iPhone offers to open it, except in a friend's room, which the app can't join.
 
 ## Keeping it safe
 

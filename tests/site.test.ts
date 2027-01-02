@@ -6,7 +6,7 @@ import { build } from 'vite';
 import { beforeAll, describe, expect, test } from 'vitest';
 import { SERVERS } from '../src/online/servers.ts';
 import { PRIVACY, SUMMARY } from '../src/privacy.ts';
-import { CONTACT, PRIVATE, ROUTES, SITE } from '../src/site.ts';
+import { APP_STORE_ID, CONTACT, PRIVATE, ROUTES, SITE } from '../src/site.ts';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const read = (name: string) => readFileSync(new URL(`../${name}`, import.meta.url), 'utf8');
@@ -49,6 +49,11 @@ describe('every page', () => {
         expect(published.has(link.slice(up.length)), `${route}: ${link}`).toBe(true);
       }
     }
+  });
+
+  test('offers the iPhone app, except in a room that the app can’t join', () => {
+    expect(APP_STORE_ID).toMatch(/^\d{9,}$/);
+    for (const [route, page] of pages()) expect(page.includes(`<meta name="apple-itunes-app" content="app-id=${APP_STORE_ID}" />`), route).toBe(!PRIVATE.includes(route));
   });
 
   test('may only use its own files, and only talk to the online rooms', () => {

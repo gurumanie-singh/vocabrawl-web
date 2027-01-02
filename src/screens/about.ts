@@ -19,7 +19,7 @@ export class AboutScreen implements Screen {
         h('section', {},
           h('h1', { class: 'display', tabindex: -1 }, 'About'),
           h('p', {}, 'Vocabrawl is eight quick word games. Brawl picks three of them at random. Play with friends, each on your own phone or computer, share one screen, or take on bots that keep up with you.'),
-          APP_STORE_LINK && h('p', {}, 'The ', h('a', { href: APP_STORE_LINK }, 'iPhone app'), ' has the same games.')),
+          APP_STORE_LINK && h('p', {}, 'There’s an ', h('a', { href: APP_STORE_LINK }, 'iPhone app'), ' too, for playing without internet.')),
         h('section', {},
           h('h2', {}, 'Privacy'),
           h('p', {}, 'There’s no account, no ads and no tracking. The ', pageLink(router, 'privacy', 'privacy policy'), ' says what happens to what you type and play.')),

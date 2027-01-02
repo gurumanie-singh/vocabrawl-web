@@ -43,8 +43,8 @@ function head(route: Route): string {
     '<meta property="og:image:width" content="1200" />',
     '<meta property="og:image:height" content="630" />',
     '<meta name="twitter:card" content="summary_large_image" />',
-    // Safari on an iPhone offers to open the app.
-    APP_STORE_ID && `<meta name="apple-itunes-app" content="app-id=${APP_STORE_ID}" />`,
+    // Safari on an iPhone offers to open the app. Not in a friend's room, because the app has rooms of its own.
+    APP_STORE_ID && !PRIVATE.includes(route) && `<meta name="apple-itunes-app" content="app-id=${APP_STORE_ID}" />`,
   ].filter(Boolean).join('\n    ');
 }
 

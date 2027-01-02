@@ -7,10 +7,10 @@ export const SITE = 'https://vocabrawl.forfriendsake.com/';
 export const CONTACT = 'support@forfriendsake.com';
 
 /**
- * The number in the app's App Store link, such as 1234567890. Once it's here, the site links to the
- * app, and Safari on an iPhone offers to open it.
+ * The number in the app's App Store link. Without it the site doesn't mention the store. With it the
+ * site links to the app, and Safari on an iPhone offers to open it.
  */
-export const APP_STORE_ID = '';
+export const APP_STORE_ID = '6781948877';
 export const APP_STORE_LINK = APP_STORE_ID && `https://apps.apple.com/app/id${APP_STORE_ID}`;
 
 export type Route = 'home' | Choice | 'room' | 'you' | 'about' | 'privacy';
