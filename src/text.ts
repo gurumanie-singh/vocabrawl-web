@@ -1,7 +1,7 @@
 // The words of the game, in one place. They match the iPhone app's.
 
 import type { BotLevel } from './bots/skill.ts';
-import { type Game, GAMES, isTurnBased, MAX_PLAYERS, type Progress } from './games/game.ts';
+import { type Game, GAMES, isTurnBased, MAX_PLAYERS, type Progress, USUAL_LENGTH, type WordLength } from './games/game.ts';
 import type { Ending } from './online/room.ts';
 
 /** What the player picked on the home page: one game, or three at random. */
@@ -9,7 +9,7 @@ export type Choice = Game | 'brawl';
 export const CHOICES: readonly Choice[] = ['brawl', ...GAMES];
 
 export const TITLE: Record<Choice, string> = {
-  brawl: 'Brawl', crack: 'Crack', duel: 'Duel', scramble: 'Scramble', grid: 'Grid', ladder: 'Ladder', fuse: 'Fuse', blitz: 'Blitz',
+  brawl: 'Brawl', crack: 'Crack', duel: 'Duel', scramble: 'Scramble', grid: 'Grid', ladder: 'Ladder', fuse: 'Fuse', blitz: 'Blitz', flock: 'Flock',
 };
 
 /** The whole game in a breath. */
@@ -22,6 +22,7 @@ export const RULE: Record<Choice, string> = {
   ladder: 'Get to the last word, one letter at a time',
   fuse: 'Use the letters in a word before the fuse burns out',
   blitz: 'Pick the word that fits the meaning',
+  flock: 'Sort sixteen words into four groups',
 };
 
 const SCORING: Record<Game, string> = {
@@ -32,28 +33,40 @@ const SCORING: Record<Game, string> = {
   ladder: 'Climb it in as few steps as possible for a bonus.',
   fuse: 'Run out of time and you lose a life. Last one standing wins.',
   blitz: 'Keep a streak going for bigger points.',
+  flock: 'The sooner you find a group, the more it scores. Four misses and you’re out.',
 };
 
+const COUNT: Record<WordLength, string> = { 4: 'four', 5: 'five', 6: 'six' };
+export const lettersNeeded = (letters: WordLength): string => `${capitalized(COUNT[letters])} letters needed`;
+
+/** The rule, and how long the hidden word is if that's unusual. */
+export function rule(choice: Choice, letters: WordLength): string {
+  if (letters !== USUAL_LENGTH && choice === 'crack') return `Find the ${COUNT[letters]}-letter word in six guesses`;
+  if (letters !== USUAL_LENGTH && choice === 'duel') return `One ${COUNT[letters]}-letter word, turn by turn`;
+  return RULE[choice];
+}
+
 /** The rule and how points are won, shown before playing. */
-export const detail = (choice: Choice): string => (choice === 'brawl'
+export const detail = (choice: Choice, letters: WordLength = USUAL_LENGTH): string => (choice === 'brawl'
   ? 'Three games picked at random. Win rounds to earn points, and the most points takes it.'
-  : `${RULE[choice]}. ${SCORING[choice]}`);
+  : `${rule(choice, letters)}. ${SCORING[choice]}`);
 
 /** Fewest bots that make a game of it. Races can also be played alone. */
 export const fewestBots = (choice: Choice): number => (choice === 'brawl' || isTurnBased(choice) ? 1 : 0);
 
 export const LEVEL: Record<BotLevel, { title: string; detail: string }> = {
-  adaptive: { title: 'Matched', detail: 'They get better as you do.' },
-  easy: { title: 'Easy', detail: 'Slow, and they miss things.' },
-  normal: { title: 'Normal', detail: 'Steady players.' },
-  hard: { title: 'Hard', detail: 'Fast and sharp.' },
+  adaptive: { title: 'Matched', detail: 'They keep up with you, game by game.' },
+  easy: { title: 'Easy', detail: 'They take their time.' },
+  normal: { title: 'Normal', detail: 'Like playing a friend.' },
+  hard: { title: 'Hard', detail: 'Quick and sharp, but not perfect.' },
 };
 
 /** Why someone isn't in an online room, and what to do about it. */
 export const ENDING: Record<Exclude<Ending, 'everyoneLeft'>, { title: string; text: string }> = {
   roomFull: { title: 'That room is full', text: `Rooms hold ${MAX_PLAYERS} players.` },
   differentVersion: { title: 'Different versions', text: 'One of you has an older copy of the game. Reload the page to get the newest.' },
-  noSuchRoom: { title: 'No room there', text: 'Check the code, or ask for a new link. Rooms close after a day.' },
+  noSuchRoom: { title: 'No room there', text: 'Check the code, or ask for a new link.' },
+  expired: { title: 'This link has expired', text: 'Links and codes work for 24 hours. Ask your friend for a new one, or pick a game and send them yours.' },
   connectionLost: { title: 'No connection', text: 'Check your Wi-Fi or signal and try again.' },
   openElsewhere: { title: 'Open in another tab', text: 'You’re in this room there. You can carry on here instead.' },
 };
@@ -64,6 +77,12 @@ export const deserted = (names: readonly string[], wasPlaying: boolean): { title
   text: !wasPlaying ? 'You’re the only one left in the room.'
     : names.length > 1 ? `${listed(names)} have gone, so the match is over.` : 'You’re the only one left, so the match is over.',
 });
+
+/** What somebody who has finished is waiting for. */
+export const waitingFor = (names: readonly string[]): string => `Waiting for ${names.length > 2 ? 'the others' : listed(names)}`;
+
+/** Somebody would like a rematch. */
+export const asking = (names: readonly string[]): string => `${listed(names)} ${names.length === 1 ? 'wants' : 'want'} to play again`;
 
 /** What anyone who isn't there any more has done. */
 export const LEFT = 'left';
@@ -90,6 +109,7 @@ export function summary(game: Game, { steps, isSolved, time }: Progress): string
     case 'ladder': return count('ladder');
     case 'fuse': return `Played ${count('word')}`;
     case 'blitz': return `${steps} right`;
+    case 'flock': return isSolved ? `All four in ${clock(time)}` : count('group');
   }
 }
 
@@ -97,4 +117,4 @@ export function summary(game: Game, { steps, isSolved, time }: Progress): string
 export const result = (game: Game, { score, isSolved }: Progress): string => (game === 'fuse' ? (isSolved ? 'Alive' : 'Out') : number(score));
 
 /** DIVE becomes Dive. */
-export const capitalized = (word: string): string => word.slice(0, 1) + word.slice(1).toLowerCase();
+export const capitalized = (word: string): string => word.slice(0, 1).toUpperCase() + word.slice(1).toLowerCase();

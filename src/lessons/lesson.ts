@@ -31,7 +31,7 @@ export const BRAWL = brawl;
 export const SCRIPTS: Record<Game, Script> = scripts;
 
 /** How long the last thing that happened stays on its own before the coach goes on. */
-const PAUSE: Record<Game, number> = { crack: 1.3, duel: 1.3, scramble: 0.5, grid: 0.9, ladder: 0.45, fuse: 1.1, blitz: 0.6 };
+const PAUSE: Record<Game, number> = { crack: 1.3, duel: 1.3, scramble: 0.5, grid: 0.9, ladder: 0.45, fuse: 1.1, blitz: 0.6, flock: 0.9 };
 
 /** A table for one, where nothing counts. The rival does what the lesson says, and time only passes when it's told to. */
 class LessonRoom extends Room {
@@ -60,6 +60,13 @@ class LessonRoom extends Room {
   answer(word: string): void {
     this.move({ kind: word ? 'word' : 'timeout', player: 'rival', word, time: this.elapsed });
   }
+}
+
+/** Words in Flock can be picked in any order. This is the same number of them, in the order the lesson has them. */
+function inOrder(input: string, press: string): string {
+  const words = press.slice(0, -1).split(' '), picked = input.replace('>', '').split(' ');
+  if (!picked.every((word) => words.includes(word))) return input;
+  return input.endsWith('>') ? press : words.slice(0, picked.length).join(' ');
 }
 
 /**
@@ -107,8 +114,9 @@ export class Lesson implements Coach {
     return this.step.press === undefined && this.step.rival === undefined;
   }
 
-  accepts(input: string): boolean {
+  accepts(given: string): boolean {
     const { press } = this.step;
+    const input = this.game === 'flock' ? inOrder(given, press ?? '') : given;
     if (this.isDone || !press?.startsWith(input)) {
       this.misses += 1;
       return false;

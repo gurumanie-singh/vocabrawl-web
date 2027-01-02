@@ -11,6 +11,8 @@ export class FuseBoard extends GameBoard<TurnPlay> {
     letter: (letter: string) => this.act(() => this.play.type(letter)),
     delete: () => this.act(() => this.play.delete()),
     enter: () => this.act(() => this.play.enter()),
+    wait: () => this.act(() => this.play.wait()),
+    isLikely: (letter: string) => this.play.isLikely(letter),
   };
   private readonly keyboard = new Keyboard(this.actions);
   /** The letters to use, on a tile that gets more nervous as the fuse burns down. */
@@ -47,7 +49,7 @@ export class FuseBoard extends GameBoard<TurnPlay> {
     this.bangs = bangs;
     if (refusals > this.refusals) shake(this.typed);
     this.refusals = refusals;
-    this.keyboard.update(null, this.play.canType);
+    this.keyboard.update(null, { isOn: this.play.canType, isReady: this.play.isReady });
   }
 
   /** The word so far, with the letters it needs picked out once they're in it. */

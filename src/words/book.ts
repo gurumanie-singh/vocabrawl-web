@@ -37,11 +37,39 @@ export class WordBook {
     return false;
   }
 
+  /** True when some word starts like this, and has `length` letters if that's given. */
+  begins(start: string, length?: number): boolean {
+    if (!/^[A-Z]+$/.test(start)) return start === '';
+    let low = 0, high = this.count;
+    while (low < high) {
+      const middle = (low + high) >> 1;
+      if (this.compare(this.starts[middle]!, start) < 0) low = middle + 1;
+      else high = middle;
+    }
+    for (let index = low; index < this.count; index++) {
+      const word = this.starts[index]!;
+      for (let letter = 0; letter < start.length; letter++) if (this.bytes[word + letter] !== start.charCodeAt(letter)) return false;
+      if (length === undefined || this.lengthAt(word) === length) return true;
+    }
+    return false;
+  }
+
+  private ends(at: number): boolean {
+    const stored = this.bytes[at] ?? 10;
+    return stored < 65 || stored > 90;
+  }
+
+  private lengthAt(start: number): number {
+    let length = 0;
+    while (!this.ends(start + length)) length += 1;
+    return length;
+  }
+
   /** Orders the word stored at `start` against `word`: below, at or above zero. */
   private compare(start: number, word: string): number {
     for (let index = 0; ; index++) {
       const stored = this.bytes[start + index] ?? 10;
-      const hasEnded = stored < 65 || stored > 90;
+      const hasEnded = this.ends(start + index);
       if (hasEnded || index === word.length) return hasEnded ? (index === word.length ? 0 : -1) : 1;
       const difference = stored - word.charCodeAt(index);
       if (difference !== 0) return difference;

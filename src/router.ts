@@ -1,4 +1,4 @@
-import { findCode } from './online/code.ts';
+import { findTicket, type Ticket, ticketText } from './online/code.ts';
 import { type Route, ROUTES } from './site.ts';
 
 /**
@@ -10,16 +10,20 @@ import { type Route, ROUTES } from './site.ts';
 export class Router {
   private readonly root: string;
   private onUncover: (() => void) | null = null;
+  /** True from taking away what was on top until the browser has followed. */
+  private isStepping = false;
 
   /** `show` draws a page. It's also called when Back is pressed during a match, which leaves it. */
   constructor(private readonly show: (route: Route) => void) {
     const { root = './' } = document.documentElement.dataset;
     this.root = import.meta.env.DEV ? '/' : new URL(root, location.href).pathname;
     addEventListener('popstate', () => {
-      const uncover = this.onUncover;
+      const { onUncover, isStepping } = this;
       this.onUncover = null;
-      if (uncover) uncover();
-      else this.show(this.current);
+      this.isStepping = false;
+      if (onUncover) onUncover();
+      // What was on top has already gone.
+      else if (!isStepping) this.show(this.current);
     });
   }
 
@@ -28,9 +32,14 @@ export class Router {
     return ROUTES.find((route) => route === name) ?? 'home';
   }
 
-  /** The code of the room in the address, if there is one. */
-  get code(): string | null {
-    return this.current === 'room' ? findCode(location.hash) : null;
+  /** What's in the address to get into a room, if anything. */
+  get ticket(): Ticket | null {
+    return this.current === 'room' ? findTicket(location.hash) : null;
+  }
+
+  /** True when the player typed the code in the address, instead of opening a link. */
+  get isTyped(): boolean {
+    return (history.state as { isTyped?: boolean } | null)?.isTyped === true;
   }
 
   address(route: Route): string {
@@ -38,8 +47,8 @@ export class Router {
   }
 
   /** What friends open to get into a room. */
-  link(code: string): string {
-    return new URL(`${this.address('room')}#${code}`, location.href).href;
+  link(ticket: Ticket): string {
+    return new URL(`${this.address('room')}#${ticketText(ticket)}`, location.href).href;
   }
 
   /** Opens a page on top of this one. */
@@ -49,9 +58,9 @@ export class Router {
   }
 
   /** Puts a room in the address: on top of this page, or in place of it when it's the one for typing codes. */
-  enterRoom(code: string): void {
-    if (this.current === 'room') history.replaceState(history.state, '', this.link(code));
-    else history.pushState({ below: this.current }, '', this.link(code));
+  enterRoom(ticket: Ticket, isTyped = false): void {
+    if (this.current === 'room') history.replaceState({ ...history.state, isTyped }, '', this.link(ticket));
+    else history.pushState({ below: this.current }, '', this.link(ticket));
   }
 
   /** Takes a wrong code out of the address again. */
@@ -74,8 +83,14 @@ export class Router {
     history.pushState({ ...history.state, isCovered: true }, '');
   }
 
+  /** Takes it away at once, and then the step. Otherwise it would hide a match that has started, if the browser took its time. */
   uncover(): void {
-    if (this.onUncover) history.back();
+    const uncover = this.onUncover;
+    if (!uncover) return;
+    this.onUncover = null;
+    this.isStepping = true;
+    uncover();
+    history.back();
   }
 
   /** Adds a step for a match, so Back leaves the match and not the site. */

@@ -33,3 +33,6 @@ export interface Wire {
 }
 
 export class NoSuchRoom extends Error {}
+
+/** There was a room, but it was opened too long ago. */
+export class Expired extends Error {}

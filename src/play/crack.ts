@@ -1,5 +1,6 @@
 import { CrackGame } from '../games/crack.ts';
-import { letterMarks, type Mark, type Progress, WORD_LENGTH } from '../games/game.ts';
+import { letterMarks, type Mark, type Progress } from '../games/game.ts';
+import { lettersNeeded } from '../text.ts';
 import type { Room, Round } from '../match/room.ts';
 import { RacePlay } from './race.ts';
 
@@ -15,7 +16,7 @@ export class CrackPlay extends RacePlay {
 
   constructor(room: Room, round: Round) {
     super(room, round);
-    this.game = CrackGame.deal(round.seed, room.bank);
+    this.game = CrackGame.deal(round.seed, room.bank, round.letters);
   }
 
   get letterMarks(): Map<string, Mark> {
@@ -23,7 +24,18 @@ export class CrackPlay extends RacePlay {
   }
 
   type(letter: string): void {
-    if (this.canPlay && this.typed.length < WORD_LENGTH && this.allows(this.typed + letter)) this.typed += letter;
+    if (this.canPlay && this.typed.length < this.game.letters && this.allows(this.typed + letter)) this.typed += letter;
+  }
+
+  /** True when a word that starts like this exists. */
+  isLikely(letter: string): boolean {
+    const { typed, game: { letters } } = this;
+    return typed.length === letters || this.room.bank.book.begins(typed + letter, letters);
+  }
+
+  /** True when there's a whole word to play. */
+  get isReady(): boolean {
+    return this.canPlay && this.typed.length === this.game.letters;
   }
 
   delete(): void {
@@ -33,7 +45,7 @@ export class CrackPlay extends RacePlay {
   enter(): void {
     if (!this.canPlay || !this.allows(`${this.typed}>`)) return;
     const problem = this.game.rejection(this.typed, this.room.bank.book);
-    if (problem === 'tooShort') return this.refuse('Five letters needed');
+    if (problem === 'tooShort') return this.refuse(lettersNeeded(this.game.letters));
     if (problem === 'alreadyTried') return this.refuse('Already tried');
     if (problem === 'notAWord') return this.refuse('Not in the word list');
     if (problem) return;

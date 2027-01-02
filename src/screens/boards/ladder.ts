@@ -63,6 +63,7 @@ export class LadderBoard extends GameBoard<LadderPlay> {
   private readonly actions = {
     letter: (letter: string) => this.act(() => this.play.type(letter)),
     delete: () => this.act(() => this.play.undo()),
+    tools: { Undo: () => this.act(() => this.play.undo()), Skip: () => this.act(() => this.play.skip()) },
   };
   private readonly keyboard = new Keyboard(this.actions);
   private readonly stack = h('div', { class: 'stack' });
@@ -72,9 +73,7 @@ export class LadderBoard extends GameBoard<LadderPlay> {
 
   constructor(room: Room, round: Round) {
     super(room, round, new LadderPlay(room, round));
-    const tool = (name: string, action: () => void) =>
-      h('button', { type: 'button', class: 'tool small', onclick: () => this.act(action) }, name);
-    this.build([this.stack], [h('div', { class: 'tools' }, tool('Undo', () => this.play.undo()), tool('Skip', () => this.play.skip())), this.keyboard.el]);
+    this.build([this.stack], [this.keyboard.el]);
     this.update();
   }
 

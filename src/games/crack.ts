@@ -1,4 +1,4 @@
-import { type Guess, isAllExact, marksFor, MAX_GUESSES, type Progress, progress, TIME_LIMIT, WORD_LENGTH } from './game.ts';
+import { type Guess, isAllExact, marksFor, MAX_GUESSES, type Progress, progress, TIME_LIMIT, USUAL_LENGTH, type WordLength } from './game.ts';
 import { SeededRandom } from './random.ts';
 import type { WordBank } from '../words/bank.ts';
 import type { WordBook } from '../words/book.ts';
@@ -14,8 +14,12 @@ export class CrackGame {
 
   constructor(readonly answer: string) {}
 
-  static deal(seed: number, bank: WordBank): CrackGame {
-    return new CrackGame(new SeededRandom(seed, 'crack.answer').pick(bank.answers) ?? 'WORDS');
+  static deal(seed: number, bank: WordBank, letters: WordLength = USUAL_LENGTH): CrackGame {
+    return new CrackGame(new SeededRandom(seed, 'crack.answer').pick(bank.answers(letters)) ?? 'WORDS');
+  }
+
+  get letters(): WordLength {
+    return this.answer.length as WordLength;
   }
 
   get isSolved(): boolean {
@@ -29,14 +33,14 @@ export class CrackGame {
   /** Why a word can't be played, or `null` when it can. */
   rejection(word: string, book: WordBook): 'finished' | 'tooShort' | 'alreadyTried' | 'notAWord' | null {
     if (this.isOver) return 'finished';
-    if (word.length !== WORD_LENGTH) return 'tooShort';
+    if (word.length !== this.letters) return 'tooShort';
     if (this.guesses.some((guess) => guess.word === word)) return 'alreadyTried';
     return word === this.answer || book.contains(word) ? null : 'notAWord';
   }
 
   /** Plays a word that `rejection` has nothing against. */
   play(word: string): void {
-    if (this.isOver || word.length !== WORD_LENGTH) return;
+    if (this.isOver || word.length !== this.letters) return;
     this.guesses.push({ word, marks: marksFor(word, this.answer) });
   }
 

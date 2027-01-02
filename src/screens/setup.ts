@@ -1,16 +1,16 @@
 import { BOT_LEVELS, skillFor } from '../bots/skill.ts';
-import { MAX_PLAYERS } from '../games/game.ts';
+import { hasHiddenWord, MAX_PLAYERS } from '../games/game.ts';
 import { cleanName, people, withBots } from '../match/players.ts';
 import { brawl, randomSeed, Room, type Style } from '../match/room.ts';
 import { open } from '../online/enter.ts';
 import type { OnlineRoom } from '../online/room.ts';
-import { record, update, withRound } from '../store/record.ts';
-import { type Choice, detail, fewestBots, LEVEL } from '../text.ts';
+import { ratingFor, record, update, withRound } from '../store/record.ts';
+import { type Choice, fewestBots, LEVEL } from '../text.ts';
 import { banner } from '../ui/banner.ts';
-import { choiceRow, nameField, startRow } from '../ui/controls.ts';
+import { choiceRow, lettersRow, nameField, startRow } from '../ui/controls.ts';
 import { h, setText, svg } from '../ui/dom.ts';
 import { avatar } from '../ui/players.ts';
-import { loadBank } from '../words/load.ts';
+import { loadBank, OutOfDate, reload } from '../words/load.ts';
 import type { Screen } from './screen.ts';
 
 const WAYS: Record<Style, { title: string; hint: string; icon: string }> = {
@@ -30,7 +30,8 @@ export interface SetupActions {
 /** Choosing who to play with. One way is open at a time, and one button starts it. */
 export class SetupScreen implements Screen {
   readonly el: HTMLElement;
-  readonly top: HTMLElement;
+  top: HTMLElement;
+  private letters = record().letters;
   private way = record().way;
   private level = record().level;
   private bots: number;
@@ -43,9 +44,15 @@ export class SetupScreen implements Screen {
 
   constructor(private readonly choice: Choice, private readonly actions: SetupActions) {
     this.bots = Math.max(record().bots, fewestBots(choice));
-    this.top = banner(choice, detail(choice), actions.close);
+    this.top = banner(choice, actions.close, this.letters);
     this.el = h('main', { class: 'setup' }, this.top,
       h('div', { class: 'options' },
+        choice !== 'brawl' && hasHiddenWord(choice) && lettersRow(this.letters, (letters) => {
+          this.letters = letters;
+          const next = banner(choice, actions.close, letters);
+          this.top.replaceWith(next);
+          this.top = next;
+        }),
         h('div', { class: 'ways', role: 'radiogroup', 'aria-label': 'Who’s playing' },
           this.wayRow('solo', this.botOptions()), this.wayRow('online', this.onlineOptions()), this.wayRow('pass', this.peopleOptions())),
         h('div', { class: 'go' }, this.problem, startRow(this.start, () => actions.teach(choice)))));
@@ -125,7 +132,7 @@ export class SetupScreen implements Screen {
     if (this.isStarting) return;
     this.isStarting = true;
     const { way } = this;
-    update({ way, level: this.level, bots: this.bots, name: cleanName(this.name, ''), names: this.names.map((name) => cleanName(name, '')) });
+    update({ way, letters: this.letters, level: this.level, bots: this.bots, name: cleanName(this.name, ''), names: this.names.map((name) => cleanName(name, '')) });
     setText(this.problem, '');
     const slow = setTimeout(() => {
       setText(this.start, way === 'online' ? 'Opening the room' : 'Getting the words');
@@ -134,7 +141,8 @@ export class SetupScreen implements Screen {
     try {
       if (way === 'online') await this.open();
       else await this.play(way);
-    } catch {
+    } catch (problem) {
+      if (problem instanceof OutOfDate && reload()) return;
       setText(this.problem, `${way === 'online' ? 'The room couldn’t be opened' : 'The words didn’t load'}. Check your connection and try again.`);
     } finally {
       clearTimeout(slow);
@@ -147,19 +155,19 @@ export class SetupScreen implements Screen {
     const bank = await loadBank();
     if (this.isClosed) return;
     const { choice, level } = this;
-    const skill = () => skillFor(level, record().rating);
-    const seats = style === 'solo' ? withBots(record().mark, this.bots, skill()) : people(this.names);
+    const seats = style === 'solo' ? withBots(record().mark, this.bots, 0) : people(this.names);
     this.actions.start(new Room({
-      style, seats, bank, skill,
+      style, seats, bank, skill: (game) => skillFor(level, ratingFor(record(), game)), isMatched: level === 'adaptive',
       games: choice === 'brawl' ? brawl(randomSeed()) : [choice],
       isMix: choice === 'brawl',
+      letters: this.letters,
       // On a shared screen, nobody knows whose results they'd be.
       onFinish: (round) => style === 'solo' && update(withRound(record(), round.game, round.standings, seats[0]!.id, seats)),
     }).start());
   }
 
   private async open(): Promise<void> {
-    const room = await open(this.choice);
+    const room = await open(this.choice, this.letters);
     if (this.isClosed) room.leave();
     else if (room.ending) throw new Error(room.ending);
     else this.actions.open(room);

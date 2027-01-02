@@ -1,20 +1,23 @@
 import { cleanName } from '../match/players.ts';
 import { type Invitation, isBackIn, join, look } from '../online/enter.ts';
 import type { OnlineRoom } from '../online/room.ts';
-import { NoSuchRoom } from '../online/wire.ts';
+import type { Ticket } from '../online/code.ts';
+import { Expired, NoSuchRoom } from '../online/wire.ts';
 import { record, update } from '../store/record.ts';
-import { type Choice, detail, listed } from '../text.ts';
+import { type Choice, listed } from '../text.ts';
 import { banner } from '../ui/banner.ts';
 import { nameField, startRow } from '../ui/controls.ts';
 import { h, setText } from '../ui/dom.ts';
 import { message } from '../ui/message.ts';
 import { arrive } from '../ui/motion.ts';
 import { avatar } from '../ui/players.ts';
+import { OutOfDate, reload } from '../words/load.ts';
 import { endingMessage } from './match/ending.ts';
 import type { Screen } from './screen.ts';
 
 export interface InvitationActions {
   close: () => void;
+  home: () => void;
   /** To type in another code. */
   retype: () => void;
   enter: (room: OnlineRoom) => void;
@@ -31,24 +34,32 @@ export class InvitationScreen implements Screen {
   private name = record().name;
   private go: HTMLButtonElement | null = null;
 
-  constructor(private readonly code: string, private readonly actions: InvitationActions) {
+  /** `isTyped` is for a code that the player typed in, which may be wrong. */
+  constructor(private readonly ticket: Ticket, private readonly isTyped: boolean, private readonly actions: InvitationActions) {
     // This page was in the room before it was reloaded, so there's nothing to ask.
-    if (isBackIn(code)) this.wait('Going back in', () => this.join());
-    else this.wait('Looking for the room', async () => this.invite(await look(code)));
+    if (isBackIn(ticket.code)) this.wait('Going back in', () => this.join());
+    else this.wait('Looking for the room', async () => this.invite(await look(ticket)));
   }
 
   private wait(title: string, action: () => Promise<void>): void {
     this.draw(message({ mark: record().mark, title, text: 'This takes a few seconds.', isBusy: true, onClose: this.actions.close }));
     action().catch((problem: unknown) => {
-      if (this.isClosed) return;
-      const again = () => this.wait(title, action);
-      this.draw(endingMessage(problem instanceof NoSuchRoom ? 'noSuchRoom' : 'connectionLost', { leave: this.actions.close, retype: this.actions.retype, again }));
+      if (this.isClosed || (problem instanceof OutOfDate && reload())) return;
+      const { close: leave, home, retype } = this.actions;
+      this.draw(endingMessage(this.reason(problem), { leave, home, retype, again: () => this.wait(title, action) }));
     });
   }
 
-  private invite({ choice, host, present, isPlaying }: Invitation): void {
+  /** A link always led somewhere once. If nothing is there now, and it's too old to say when that was, its time is up. */
+  private reason(problem: unknown): 'expired' | 'noSuchRoom' | 'connectionLost' {
+    if (problem instanceof Expired) return 'expired';
+    if (!(problem instanceof NoSuchRoom)) return 'connectionLost';
+    return this.isTyped || this.ticket.openedAt !== null ? 'noSuchRoom' : 'expired';
+  }
+
+  private invite({ choice, letters, host, present, isPlaying }: Invitation): void {
     if (this.isClosed) return;
-    const top = banner(choice, detail(choice), this.actions.close);
+    const top = banner(choice, this.actions.close, letters);
     const who = present.length === 0 ? `${host} isn’t here right now. Go in, and they’ll find you there.`
       : isPlaying ? `${listed(present)} ${present.length === 1 ? 'is' : 'are'} in the middle of a game. You’ll join in at the next round.`
       : `${listed(present)} ${present.length === 1 ? 'is' : 'are'} waiting for you.`;
@@ -59,7 +70,8 @@ export class InvitationScreen implements Screen {
       update({ name: cleanName(this.name, '') });
       try {
         await this.join();
-      } catch {
+      } catch (trouble) {
+        if (trouble instanceof OutOfDate && reload()) return;
         setText(problem, 'That didn’t work. Check your connection and try again.');
         this.go!.disabled = false;
       }
@@ -72,7 +84,7 @@ export class InvitationScreen implements Screen {
   }
 
   private async join(): Promise<void> {
-    const room = await join(this.code);
+    const room = await join(this.ticket);
     if (this.isClosed) room.leave();
     else this.actions.enter(room);
   }

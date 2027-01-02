@@ -7,8 +7,9 @@ import { botBeats, decideDuel, decideFuse } from '../src/bots/run.ts';
 import { BlitzGame } from '../src/games/blitz.ts';
 import { CrackGame } from '../src/games/crack.ts';
 import { DuelGame } from '../src/games/duel.ts';
+import { FlockGame } from '../src/games/flock.ts';
 import { FuseGame } from '../src/games/fuse.ts';
-import { type Game, marksFor } from '../src/games/game.ts';
+import { type Game, marksFor, type WordLength } from '../src/games/game.ts';
 import { GridGame } from '../src/games/grid.ts';
 import { LadderGame } from '../src/games/ladder.ts';
 import { fingerprint, SeededRandom } from '../src/games/random.ts';
@@ -32,6 +33,7 @@ test('the word lists are the ones that players compare', () => {
   const mixed = LISTS.filter((name) => name !== 'dictionary').reduce((sum, name) => BigInt.asUintN(64, sum * 31n) ^ hash(bytes(name)), 0n);
   const dictionary = bytes('dictionary');
   expect((mixed ^ hash(dictionary.filter((_, index) => index % 61 === 0)) ^ BigInt(dictionary.length)).toString(36)).toBe(FINGERPRINT);
+  expect(app.fingerprint).toBe(FINGERPRINT);
 });
 
 test('tile colours', () => {
@@ -63,6 +65,12 @@ describe.each(app.seeds as any[])('dealt from $seed', (expected) => {
     expect(ScrambleGame.deal(seed, bank).puzzles.map((puzzle) => `${puzzle.answer} ${puzzle.letters.join('')}`)).toEqual(expected.scramble);
     expect(LadderGame.deal(seed, bank).puzzles.map((puzzle) => puzzle.route.join('>'))).toEqual(expected.ladder);
     expect(BlitzGame.deal(seed, bank).questions.map((q) => `${q.definition}|${q.options.join(',')}|${q.correct}`)).toEqual(expected.blitz);
+    for (const letters of [4, 6] as const) {
+      const words = [CrackGame.deal(seed, bank, letters).answer, ...DuelGame.deal(seed, ['a', 'b'], bank, letters).rounds.map((round) => round.answer)];
+      expect(words).toEqual(expected.letters[letters]);
+    }
+    const flock = FlockGame.deal(seed, bank);
+    expect([flock.groups.map((group) => group.name).join('|'), flock.words.join(' ')]).toEqual(expected.flock);
     const grid = GridGame.deal(seed, bank);
     expect(grid.letters.join('')).toBe(expected.grid);
     expect(grid.everydayWords.slice(0, 4)).toEqual(expected.gridWords);
@@ -75,9 +83,9 @@ describe.each(app.seeds as any[])('dealt from $seed', (expected) => {
 
   test('races played by bots', () => {
     for (const [key, beats] of Object.entries<any[]>(expected.races)) {
-      const [game, name] = key.split('.') as [Game, string];
+      const [game, name, letters] = key.split('.') as [Game, string, string?];
       const skill = { Amp: 0.12, Percy: 0.5, Pilcrow: 0.9 }[name]!;
-      const mine = botBeats(game, seed, name, skill, bank);
+      const mine = botBeats(game, seed, name, skill, bank, Number(letters ?? 5) as WordLength);
       expect(mine.map(({ progress: p }) => ({ s: p.score, n: p.steps, m: p.marks, ok: p.isFinished })), key)
         .toEqual(beats.map(({ s, n, m, ok }) => ({ s, n, m, ok })));
       mine.forEach((beat, index) => expect(beat.time).toBeCloseTo(beats[index].t, 5));

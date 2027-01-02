@@ -1,4 +1,4 @@
-import { EXACT, type Guess, isAllExact, type Mark, marksFor, MAX_GUESSES, type Progress, progress, WORD_LENGTH } from './game.ts';
+import { EXACT, type Guess, isAllExact, type Mark, marksFor, MAX_GUESSES, type Progress, progress, USUAL_LENGTH, type WordLength } from './game.ts';
 import { SeededRandom } from './random.ts';
 import type { TurnGame, TurnMove, TurnRejection } from './turns.ts';
 import type { WordBank } from '../words/bank.ts';
@@ -34,7 +34,7 @@ export class DuelGame implements TurnGame {
   turnStartsAt = 0;
   isOver: boolean;
   /** Everyone who hasn't left. */
-  private readonly active: Set<string>;
+  readonly active: Set<string>;
   private turn = 0;
   private timeoutsInARow = 0;
 
@@ -46,15 +46,19 @@ export class DuelGame implements TurnGame {
   }
 
   /** One word per player, so everyone gets to open once. */
-  static deal(seed: number, players: readonly string[], bank: WordBank): DuelGame {
+  static deal(seed: number, players: readonly string[], bank: WordBank, letters: WordLength = USUAL_LENGTH): DuelGame {
     const random = new SeededRandom(seed, 'duel.answers');
     const answers: string[] = [];
     while (answers.length < Math.max(2, players.length)) {
-      const word = random.pick(bank.answers);
+      const word = random.pick(bank.answers(letters));
       if (word === undefined) break;
       if (!answers.includes(word)) answers.push(word);
     }
     return new DuelGame(players, answers);
+  }
+
+  get letters(): WordLength {
+    return this.round.answer.length as WordLength;
   }
 
   get round(): DuelRound {
@@ -78,7 +82,7 @@ export class DuelGame implements TurnGame {
 
   rejection(word: string, player: string, book: WordBook): TurnRejection | null {
     if (this.currentPlayer !== player) return 'notYourTurn';
-    if (word.length !== WORD_LENGTH) return 'tooShort';
+    if (word.length !== this.letters) return 'tooShort';
     if (this.round.guesses.some((guess) => guess.word === word)) return 'alreadyUsed';
     return word === this.round.answer || book.contains(word) ? null : 'notAWord';
   }
@@ -94,7 +98,7 @@ export class DuelGame implements TurnGame {
     } else if (move.player !== this.currentPlayer) {
       return;
     } else if (move.kind === 'word') {
-      if (move.word?.length === WORD_LENGTH) this.play(move.word, move.player, move.time);
+      if (move.word?.length === this.letters) this.play(move.word, move.player, move.time);
     } else {
       this.timeoutsInARow += 1;
       if (this.timeoutsInARow >= this.active.size * 2) this.endRound(null, move.time);

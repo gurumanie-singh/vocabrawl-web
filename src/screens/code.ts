@@ -1,4 +1,4 @@
-import { CODE_LENGTH, findCode, isInCodes } from '../online/code.ts';
+import { CODE_LENGTH, findTicket, isInCodes, type Ticket } from '../online/code.ts';
 import { closeButton } from '../ui/controls.ts';
 import { codeTiles } from '../ui/code.ts';
 import { h } from '../ui/dom.ts';
@@ -15,7 +15,7 @@ export class CodeScreen implements Screen {
   private tiles = codeTiles('');
   private readonly keyboard = new Keyboard({ letter: (letter) => this.type(letter), delete: () => this.delete() });
 
-  constructor(private readonly onClose: () => void, private readonly onCode: (code: string) => void) {
+  constructor(private readonly onClose: () => void, private readonly onTicket: (ticket: Ticket) => void) {
     this.el = this.top = h('main', { class: 'code-page', onmousedown: (event: MouseEvent) => event.preventDefault() },
       closeButton(onClose),
       h('div', { class: 'words' },
@@ -32,8 +32,8 @@ export class CodeScreen implements Screen {
 
   /** The code, or the whole link. */
   private readonly onPaste = (event: ClipboardEvent): void => {
-    const code = findCode(event.clipboardData?.getData('text') ?? '');
-    if (code) this.write(code);
+    const ticket = findTicket(event.clipboardData?.getData('text') ?? '');
+    if (ticket) this.write(ticket.code, ticket.openedAt);
     else shake(this.tiles);
   };
 
@@ -46,14 +46,14 @@ export class CodeScreen implements Screen {
     this.write(this.typed.slice(0, -1));
   }
 
-  private write(typed: string): void {
+  private write(typed: string, openedAt: number | null = null): void {
     if (this.typed.length === CODE_LENGTH) return;
     this.typed = typed;
     const next = codeTiles(typed);
     this.tiles.replaceWith(next);
     this.tiles = next;
     // Long enough to see the last letter land.
-    if (typed.length === CODE_LENGTH) setTimeout(() => this.el.isConnected && this.onCode(typed), 350);
+    if (typed.length === CODE_LENGTH) setTimeout(() => this.el.isConnected && this.onTicket({ code: typed, openedAt }), 350);
   }
 
   key(key: string): boolean {

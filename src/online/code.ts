@@ -16,8 +16,25 @@ export function newCode(): string {
   return code;
 }
 
-/** The code in something that was typed or pasted, such as a whole link. */
-export function findCode(text: string): string | null {
-  const letters = text.slice(text.lastIndexOf('#') + 1).toUpperCase().replace(/[\s-]/g, '');
-  return letters.length === CODE_LENGTH && [...letters].every(isInCodes) ? letters : null;
+/** What gets someone into a room, like a ticket. */
+export interface Ticket {
+  code: string;
+  /** When the room was opened, in milliseconds since 1970. It's only known from a link, and older links don't say. */
+  openedAt: number | null;
 }
+
+const MINUTE = 60_000, DAY = 86_400_000;
+
+/** What a link ends with: the code, and when the room was opened. */
+export const ticketText = ({ code, openedAt }: Ticket): string => (openedAt === null ? code : `${code}.${Math.floor(openedAt / MINUTE).toString(36)}`);
+
+/** The ticket in something that was typed or pasted, such as a whole link. */
+export function findTicket(text: string): Ticket | null {
+  const [letters = '', time = ''] = text.trim().slice(text.trim().lastIndexOf('#') + 1).split('.');
+  const code = letters.toUpperCase().replace(/[\s-]/g, '');
+  if (code.length !== CODE_LENGTH || ![...code].every(isInCodes)) return null;
+  return { code, openedAt: /^[0-9a-z]{4,7}$/i.test(time) ? parseInt(time, 36) * MINUTE : null };
+}
+
+/** Links and codes work for a day. An old one leads to a room that everybody has left. */
+export const isExpired = (openedAt: number, now = Date.now()): boolean => now - openedAt > DAY;

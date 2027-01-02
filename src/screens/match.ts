@@ -8,6 +8,7 @@ import { DepartureNotice } from '../ui/departure.ts';
 import { h } from '../ui/dom.ts';
 import { message } from '../ui/message.ts';
 import { arrive } from '../ui/motion.ts';
+import { drawn, isSeen, SIGNS } from '../ui/sight.ts';
 import { desertedMessage, endingMessage } from './match/ending.ts';
 import { HandoffView } from './match/handoff.ts';
 import { LobbyView } from './match/lobby.ts';
@@ -60,8 +61,12 @@ export class MatchScreen implements Screen {
   private readonly notice = new DepartureNotice();
   private stopAsking: (() => void) | undefined;
   private ticking: ReturnType<typeof setInterval> | undefined;
+  private tickedAt = 0;
   private frame = 0;
+  /** How many times in a row something has gone wrong. */
+  private stumbles = 0;
   private wakeLock: WakeLockSentinel | undefined;
+  private isClosed = false;
 
   constructor(room: Room, actions: MatchActions);
   constructor(room: OnlineRoom, actions: OnlineActions);
@@ -75,43 +80,70 @@ export class MatchScreen implements Screen {
   }
 
   shown(): void {
-    document.addEventListener('visibilitychange', this.onVisibility);
+    document.addEventListener('visibilitychange', this.wake);
+    for (const sign of SIGNS) addEventListener(sign, this.wake, { capture: true, passive: true });
     this.run();
   }
 
-  /** Stops while the page is hidden. The room notices the gap and picks up where it left off. Online, the others go on. */
-  private readonly onVisibility = (): void => {
-    if (!document.hidden) this.run();
-    else if (this.room.style !== 'online') this.rest();
-  };
-
+  /** Starts everything that moves the match forward. It never rests until the match is closed. */
   private run(): void {
-    this.rest();
-    this.tick();
-    this.ticking = setInterval(() => this.tick(), 100);
-    const draw = (now: number) => {
-      this.view.frame?.(now);
-      this.frame = requestAnimationFrame(draw);
-    };
-    this.frame = requestAnimationFrame(draw);
-    // Thinking about a word isn't a reason for the screen to go dark.
-    navigator.wakeLock?.request('screen').then((lock) => (this.wakeLock = lock), () => {});
-  }
-
-  private rest(): void {
     clearInterval(this.ticking);
     cancelAnimationFrame(this.frame);
-    void this.wakeLock?.release().catch(() => {});
-    this.wakeLock = undefined;
+    this.ticking = setInterval(this.tick, 100);
+    this.frame = requestAnimationFrame(this.draw);
+    this.tick();
+    void this.stayAwake();
   }
 
-  private tick(): void {
+  /** Browsers stop a page's timers when it's put away, and now and then they forget to start them again. */
+  private readonly wake = (): void => {
+    if (performance.now() - this.tickedAt > 300) this.run();
+    else void this.stayAwake();
+  };
+
+  /** Thinking about a word isn't a reason for the screen to go dark. */
+  private async stayAwake(): Promise<void> {
+    if (this.wakeLock?.released === false || document.hidden) return;
+    const lock = await navigator.wakeLock?.request('screen').catch(() => undefined);
+    if (this.isClosed) void lock?.release();
+    else this.wakeLock = lock;
+  }
+
+  /** Ten times a second. */
+  private readonly tick = (): void => {
+    this.tickedAt = performance.now();
     const { room } = this;
-    room.tick();
-    this.refresh();
-    this.view.update?.();
-    // The last one here is told by the whole screen.
-    if (room instanceof OnlineRoom && this.ending === null) this.notice.update(room.departures);
+    // Nobody should lose to a phone call: the room notices the gap, and picks up where it left off. Online, the others go on.
+    if (room.style !== 'online' && !isSeen()) return;
+    try {
+      room.tick();
+      this.refresh();
+      this.view.update?.();
+      // The last one here is told by the whole screen.
+      if (room instanceof OnlineRoom && this.ending === null) this.notice.update(room.departures);
+      this.stumbles = 0;
+    } catch (problem) {
+      this.stumble(problem);
+    }
+  };
+
+  private readonly draw = (now: number): void => {
+    // First, so that nothing below can stop it.
+    this.frame = requestAnimationFrame(this.draw);
+    drawn();
+    if (performance.now() - this.tickedAt > 300) this.tick();
+    try {
+      this.view.frame?.(now);
+    } catch (problem) {
+      this.stumble(problem);
+    }
+  };
+
+  /** Something can't be shown. The match goes on, and if it doesn't pass, the page is built again from what the room knows. */
+  private stumble(problem: unknown): void {
+    if (this.stumbles === 0) console.error(problem);
+    this.stumbles += 1;
+    if (this.stumbles % 50 === 0) this.stage = '';
   }
 
   /** Why the room has closed. The scores stay up for as long as someone wants to look at them. */
@@ -125,10 +157,10 @@ export class MatchScreen implements Screen {
     const { room, ending } = this;
     const stage = `${ending} ${room.phase} ${room.round.index} ${room.round.id} ${room.isPlaying} ${isTurnBased(room.round.game) ? '' : room.holder}`;
     if (stage === this.stage) return;
-    this.stage = stage;
     const last = this.view as View | undefined;
-    last?.close?.();
     this.view = this.make();
+    this.stage = stage;
+    last?.close?.();
     if (last) last.el.replaceWith(this.view.el);
     else this.el.prepend(this.view.el);
     if (last) arrive(this.view.el);
@@ -149,7 +181,7 @@ export class MatchScreen implements Screen {
     if (room instanceof OnlineRoom) {
       const online = actions as OnlineActions;
       if (ending === 'everyoneLeft') return still(desertedMessage(room, actions.done));
-      if (ending) return still(endingMessage(ending, online));
+      if (ending) return still(endingMessage(ending, { ...online, home: actions.done }));
       if (room.phase === 'gathering') return new LobbyView(room, online.link, { leave: actions.leave, start: go(() => room.start()), onTop: actions.onTop, teach: online.teach });
       if (room.phase === 'playing' && !room.isPlaying) {
         return still(message({
@@ -182,8 +214,12 @@ export class MatchScreen implements Screen {
   }
 
   close(): void {
-    document.removeEventListener('visibilitychange', this.onVisibility);
-    this.rest();
+    this.isClosed = true;
+    document.removeEventListener('visibilitychange', this.wake);
+    for (const sign of SIGNS) removeEventListener(sign, this.wake, { capture: true });
+    clearInterval(this.ticking);
+    cancelAnimationFrame(this.frame);
+    void this.wakeLock?.release();
     this.view.close?.();
     this.notice.clear();
     this.stopAsking?.();

@@ -6,13 +6,13 @@
 //
 // What arrives was written by somebody else's browser, so every piece is checked before it's used.
 
-import { GAMES, type Game, MAX_GUESSES, MAX_PLAYERS, type Progress, WORD_LENGTH } from '../games/game.ts';
+import { GAMES, type Game, MAX_MARKS, MAX_PLAYERS, type Progress, USUAL_LENGTH, WORD_LENGTHS, type WordLength } from '../games/game.ts';
 import type { Standing } from '../games/ranking.ts';
 import type { TurnMove } from '../games/turns.ts';
 import { cleanName, MARKS, type Presence } from '../match/players.ts';
 import { FINGERPRINT } from '../words/bank.ts';
 
-const VERSION = 1;
+const VERSION = 2;
 /** Different words would be dealt as different puzzles, so everyone in a room needs the same ones. */
 export const CONTENT = `${VERSION}.${FINGERPRINT}`;
 
@@ -29,6 +29,8 @@ export interface Setup {
   games: Game[];
   /** A brawl, which is mixed again for every rematch. */
   isMix: boolean;
+  /** How long the hidden word is in Crack and Duel. */
+  letters: WordLength;
 }
 
 /** How a player looks to everyone else. */
@@ -77,6 +79,7 @@ export interface RoundState {
   index: number;
   game: Game;
   seed: number;
+  letters: WordLength;
   players: string[];
   /** Seconds since the start. Below zero during the countdown. */
   elapsed: number;
@@ -97,6 +100,8 @@ export interface Snapshot {
   host: Rank;
   seats: SeatState[];
   setup: Setup;
+  /** When the room was opened, in milliseconds since 1970. Only rooms that are reached by a link keep this. */
+  openedAt?: number | undefined;
   phase: 'gathering' | 'playing' | 'scores';
   round?: RoundState | undefined;
   refused: Record<string, Refusal>;
@@ -174,21 +179,26 @@ const id: Reader<string> = (value) => {
   return text(64)(value);
 };
 const word = text(20);
+const letters: Reader<WordLength> = (value = USUAL_LENGTH) => {
+  check(WORD_LENGTHS.includes(value as WordLength));
+  return value as WordLength;
+};
 
 const card = shape<Card>({ id, name: (value) => cleanName(text(200)(value), 'Player'), avatar: whole(MARKS.length - 1) });
 const rank = shape<Rank>({ created: flag, roll: whole(2 ** 32 - 1), id });
 const setup = shape<Setup>({
   games: (value) => {
-    const games = list(oneOf(GAMES), 7)(value);
+    const games = list(oneOf(GAMES), GAMES.length)(value);
     check(games.length > 0);
     return games;
   },
   isMix: flag,
+  letters,
 });
 const progress = shape<Progress>({
   score: whole(1_000_000), steps: whole(10_000), isSolved: flag, isFinished: flag, time: number(0, 100_000),
   marks: (value) => {
-    const marks = text(WORD_LENGTH * MAX_GUESSES)(value);
+    const marks = text(MAX_MARKS)(value);
     check(/^[012]*$/.test(marks));
     return marks;
   },
@@ -204,11 +214,11 @@ const seat = shape<SeatState>({
   card, rank, botSkill: maybe(number(0, 1)), presence: oneOf(['here', 'away', 'gone']), isReady: flag, points: whole(1000), wins: whole(1000),
 });
 const round = shape<RoundState>({
-  id, index: whole(6), game: oneOf(GAMES), seed: whole(2 ** 32 - 1), players: list(id, MAX_PLAYERS), elapsed: number(-60, 100_000),
+  id, index: whole(GAMES.length - 1), game: oneOf(GAMES), seed: whole(2 ** 32 - 1), letters, players: list(id, MAX_PLAYERS), elapsed: number(-60, 100_000),
   progress: byPlayer(progress), moves: list(move, 500), left: list(id, MAX_PLAYERS), standings: list(standing, MAX_PLAYERS),
 });
 const snapshot = shape<Snapshot>({
-  term: whole(1e6), revision: whole(1e9), host: rank, seats: list(seat, MAX_PLAYERS), setup, phase: oneOf(['gathering', 'playing', 'scores']),
+  term: whole(1e6), revision: whole(1e9), host: rank, seats: list(seat, MAX_PLAYERS), setup, openedAt: maybe(number(0, 1e14)), phase: oneOf(['gathering', 'playing', 'scores']),
   round: maybe(round), refused: byPlayer(oneOf(['roomFull', 'differentVersion'])),
 });
 

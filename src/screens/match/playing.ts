@@ -1,7 +1,7 @@
 import type { Game } from '../../games/game.ts';
 import { Room, type Round } from '../../match/room.ts';
 import type { Play } from '../../play/race.ts';
-import { RULE, TITLE } from '../../text.ts';
+import { rule, TITLE } from '../../text.ts';
 import { MatchBar } from '../../ui/clock.ts';
 import { closeButton } from '../../ui/controls.ts';
 import { h } from '../../ui/dom.ts';
@@ -11,6 +11,7 @@ import { BlitzBoard } from '../boards/blitz.ts';
 import type { Board } from '../boards/board.ts';
 import { CrackBoard } from '../boards/crack.ts';
 import { DuelBoard } from '../boards/duel.ts';
+import { FlockBoard } from '../boards/flock.ts';
 import { FuseBoard } from '../boards/fuse.ts';
 import { GridBoard } from '../boards/grid.ts';
 import { LadderBoard } from '../boards/ladder.ts';
@@ -20,7 +21,7 @@ import type { View } from '../match.ts';
 type PlayBoard = Board & { readonly play: Play };
 
 export const BOARDS: Record<Game, new (room: Room, round: Round) => PlayBoard> = {
-  crack: CrackBoard, duel: DuelBoard, scramble: ScrambleBoard, grid: GridBoard, ladder: LadderBoard, fuse: FuseBoard, blitz: BlitzBoard,
+  crack: CrackBoard, duel: DuelBoard, scramble: ScrambleBoard, grid: GridBoard, ladder: LadderBoard, fuse: FuseBoard, blitz: BlitzBoard, flock: FlockBoard,
 };
 
 /** The clock, the game, and the countdown that covers them until it's time. */
@@ -80,7 +81,7 @@ class Countdown {
     this.el = h('div', { class: 'countdown', 'data-game': round.game }, edge(), edge('bottom'),
       h('div', { class: 'above' }, closeButton(onLeave), isSeries && h('b', {}, `Round ${round.index + 1} of ${games.length}`)),
       this.place,
-      h('div', { class: 'words', role: 'status' }, h('b', {}, TITLE[round.game]), h('p', { class: 'display' }, RULE[round.game])));
+      h('div', { class: 'words', role: 'status' }, h('b', {}, TITLE[round.game]), h('p', { class: 'display' }, rule(round.game, round.letters))));
     this.update();
   }
 

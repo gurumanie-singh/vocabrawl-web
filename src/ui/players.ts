@@ -1,4 +1,4 @@
-import { type Mark, MAX_GUESSES, type Progress, WORD_LENGTH } from '../games/game.ts';
+import { type Mark, MAX_GUESSES, type Progress } from '../games/game.ts';
 import { MARK_COLORS, MARKS, type Seat } from '../match/players.ts';
 import type { Room } from '../match/room.ts';
 import { number } from '../text.ts';
@@ -11,9 +11,15 @@ export function avatar(mark: number, className = ''): HTMLElement {
 
 /** A rival's guesses as coloured dots. Never the letters. */
 class MiniBoard {
-  private readonly dots = Array.from({ length: MAX_GUESSES * WORD_LENGTH }, () => h('i'));
-  readonly el = h('span', { class: 'mini-board', 'aria-hidden': 'true' }, ...this.dots);
+  private readonly dots: HTMLElement[];
+  readonly el: HTMLElement;
   private marks = '';
+
+  constructor(letters: number) {
+    this.dots = Array.from({ length: MAX_GUESSES * letters }, () => h('i'));
+    this.el = h('span', { class: 'mini-board', 'aria-hidden': 'true' }, ...this.dots);
+    setVars(this.el, { '--letters': letters });
+  }
 
   update(marks: string): void {
     if (marks === this.marks) return;
@@ -46,7 +52,7 @@ export class RaceStrip {
     const shown = style === 'pass' ? [room.seat(room.playerHere)] : isCrack ? everyone.filter(({ id }) => id !== room.me) : everyone;
     this.chips = shown.map((seat) => {
       const status = h('span', { class: 'status' });
-      const board = isCrack ? new MiniBoard() : null;
+      const board = isCrack ? new MiniBoard(round.letters) : null;
       const el = h('div', { class: 'chip' }, avatar(seat.mark), h('span', { class: 'who' }, h('b', {}, room.nameOf(seat.id)), status), board?.el);
       return { seat, el, status, board };
     });
@@ -69,7 +75,7 @@ export class RaceStrip {
       const { presence } = room.seat(chip.seat.id);
       chip.el.classList.toggle('leading', order.length > 1 && place === 0 && progress.score > 0);
       chip.el.classList.toggle('away', presence !== 'here');
-      setText(chip.status, presence === 'gone' ? 'Left' : presence === 'away' ? 'Away' : game === 'crack' ? crackStatus(progress) : number(progress.score));
+      setText(chip.status, presence === 'gone' ? 'Left' : presence === 'away' ? 'Away' : game === 'crack' ? crackStatus(progress) : game === 'flock' ? flockStatus(progress) : number(progress.score));
       chip.board?.update(progress.marks);
     });
   }
@@ -77,6 +83,8 @@ export class RaceStrip {
 
 const crackStatus = ({ isSolved, isFinished, steps }: Progress): string =>
   (isSolved ? `Got it in ${steps}` : isFinished ? 'Out' : steps === 0 ? 'Thinking' : `Guess ${steps}`);
+
+const flockStatus = ({ isSolved, isFinished, steps }: Progress): string => (isSolved ? 'Done' : isFinished ? 'Out' : `${steps} of 4`);
 
 /** The players of a turn-based game. Whoever is playing is lifted out of the row. */
 export class TurnStrip {

@@ -1,5 +1,7 @@
-import { EXACT, type Mark, MAX_GUESSES, WORD_LENGTH } from '../games/game.ts';
-import { h, setText } from './dom.ts';
+import { EXACT, type Mark, MAX_GUESSES } from '../games/game.ts';
+import { capitalized } from '../text.ts';
+import type { Group } from '../words/bank.ts';
+import { h, setText, setVars } from './dom.ts';
 import { isStill, move, shake, spring } from './motion.ts';
 
 export const SPOKEN: Record<Mark, string> = { 0: 'not in the word', 1: 'wrong place', 2: 'right place' };
@@ -65,13 +67,20 @@ export interface BoardRow {
   marks: readonly Mark[];
 }
 
-/** Six rows of five letters, used by Crack and Duel. */
+/** Six guesses at a hidden word, used by Crack and Duel. */
 export class WordBoard {
-  private readonly tiles = Array.from({ length: MAX_GUESSES }, () => Array.from({ length: WORD_LENGTH }, (_, column) => new Tile(column)));
-  private readonly rows = this.tiles.map((row) => h('div', { class: 'row' }, ...row.map((tile) => tile.el)));
-  readonly el = h('div', { class: 'word-board' }, ...this.rows);
+  private readonly tiles: Tile[][];
+  private readonly rows: HTMLElement[];
+  readonly el: HTMLElement;
   private filled = 0;
   private refusals = 0;
+
+  constructor(letters: number) {
+    this.tiles = Array.from({ length: MAX_GUESSES }, () => Array.from({ length: letters }, (_, column) => new Tile(column)));
+    this.rows = this.tiles.map((row) => h('div', { class: 'row' }, ...row.map((tile) => tile.el)));
+    this.el = h('div', { class: 'word-board' }, ...this.rows);
+    setVars(this.el, { '--letters': letters });
+  }
 
   /** `isFresh` starts a new board, so nothing turns over. */
   update(rows: readonly BoardRow[], typed: string, refusals: number, isFresh = false): void {
@@ -85,6 +94,10 @@ export class WordBoard {
     this.refusals = refusals;
   }
 }
+
+/** Four words that belong together, and why. The easiest groups have the brightest colours. */
+export const groupBar = ({ name, words }: Group, level: number): HTMLElement =>
+  h('div', { class: 'group-bar', 'data-level': level }, h('b', {}, name), h('span', {}, words.map(capitalized).join(', ')));
 
 /** A letter that isn't being judged. */
 export const letterTile = (letter: string, name = ''): HTMLElement =>

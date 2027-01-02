@@ -197,7 +197,7 @@ noscript {
   --color: var(--mustard);
   --on: var(--ink);
 }
-:is([data-game='brawl'], [data-game='ladder']) {
+:is([data-game='brawl'], [data-game='ladder'], [data-game='flock']) {
   --color: var(--sage);
 }
 :is([data-game='duel'], [data-game='fuse']) {
@@ -234,6 +234,8 @@ noscript {
 .game-tile,
 .avatar,
 .letter-tile,
+.word-tile,
+.group-bar,
 .bomb {
   background: var(--color);
   color: var(--on);
@@ -243,7 +245,8 @@ noscript {
     inset 0 calc(-1 * var(--lip)) rgb(0 0 0 / 0.2);
 }
 /* Pressed, it sinks until the edge is gone. */
-:is(.button, .tool, .option, .game-tile, .letter-tile.loose):active {
+:is(.button, .tool, .option, .game-tile, .letter-tile.loose):active,
+.word-tile:is(:active, [aria-pressed='true']) {
   padding-block: var(--lip) 0;
   box-shadow: inset 0 var(--lip) rgb(0 0 0 / 0.2);
 }
@@ -449,6 +452,8 @@ noscript {
   .key,
   .letter-grid,
   .letter-tile,
+  .word-tile,
+  .group-bar,
   .mini-board,
   .avatar,
   .bomb,

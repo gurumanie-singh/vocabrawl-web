@@ -10,9 +10,9 @@ export interface Notice {
 /** In a lesson, everything the player does goes past the coach first. */
 export interface Coach {
   /**
-   * True for what the lesson is waiting for. `input` is the word so far, with `>` once it's played, or a
-   * single thing: a letter, the number of a letter to pick, an answer, `~` to mix, `<` to take something
-   * back, or `/` to skip.
+   * True for what the lesson is waiting for. `input` is the word so far, or the words that are picked, with
+   * `>` once that's played. Or it's a single thing: a letter, the number of a letter to pick, an answer, `~`
+   * to mix, `<` to take something back, or `/` to skip.
    */
   accepts(input: string): boolean;
 }
@@ -23,6 +23,8 @@ export abstract class Play {
   notice: Notice | null = null;
   /** Goes up when a word is refused, to shake it. */
   refusals = 0;
+  /** Goes up when it isn't this player's turn yet, to point at whose it is. */
+  waits = 0;
   /** Redraws the board after something that wasn't a tap or a key. */
   onChange: () => void = () => {};
   private timer: ReturnType<typeof setTimeout> | undefined;
@@ -31,6 +33,11 @@ export abstract class Play {
 
   /** Called about ten times a second. */
   abstract tick(): void;
+
+  /** Somebody would like to play, but it isn't their turn. */
+  wait(): void {
+    this.waits += 1;
+  }
 
   /** Always true, except in a lesson. */
   protected allows(input: string): boolean {

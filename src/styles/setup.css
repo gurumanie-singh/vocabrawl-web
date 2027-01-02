@@ -18,6 +18,10 @@
   align-items: flex-end;
   padding: 0 calc(22px + var(--beside)) 6px;
 }
+/* A little less, when there's one more thing to choose. */
+.setup:has(.letters-row) .face {
+  height: calc(var(--above) + clamp(132px, 21svh, 220px));
+}
 .banner .name {
   position: relative;
   font-size: 3.6rem;

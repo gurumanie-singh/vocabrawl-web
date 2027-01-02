@@ -1,6 +1,7 @@
 import type { Game } from '../../games/game.ts';
 import { GridGame } from '../../games/grid.ts';
 import { Lesson } from '../../lessons/lesson.ts';
+import { FlockPlay } from '../../play/flock.ts';
 import { GridPlay } from '../../play/grid.ts';
 import { record } from '../../store/record.ts';
 import { TITLE } from '../../text.ts';
@@ -143,6 +144,11 @@ export class GameLesson {
       // Everyone can read, so this only helps after a wrong one.
       case 'blitz': return this.lesson.misses > this.misses || this.wanted ? this.named('.option', press) : null;
       case 'scramble': return next === '~' ? this.named('.tool', 'Mix') : this.named('.loose:not(.placed)', next);
+      case 'flock': {
+        const { play } = this.board;
+        const word = press.slice(0, -1).split(' ').find((word) => play instanceof FlockPlay && !play.picked.includes(word));
+        return word ? this.named('.word-tile', word) : this.find('.check');
+      }
       case 'ladder': if (/\d/.test(next)) return this.el.querySelectorAll('.word .letter-tile')[Number(next) - 1]!;
     }
     return this.find(`[data-key="${next === '>' ? 'Enter' : next}"]`);

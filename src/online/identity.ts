@@ -8,11 +8,16 @@ export class Refused extends Error {
 }
 
 /** Asks one of the servers something. Fails with `Refused` if it answers, but not with what was asked for. */
-export async function ask(address: string, init?: RequestInit): Promise<any> {
-  const answer = await fetch(address, { ...init, signal: AbortSignal.timeout(8000) });
-  const body = answer.status === 204 ? null : await answer.json();
-  if (!answer.ok) throw new Refused(answer.status, body?.error?.message ?? body?.error);
-  return body;
+export async function ask(address: string, init?: RequestInit, hurry = new AbortController()): Promise<any> {
+  const patience = setTimeout(() => hurry.abort(), 8000);
+  try {
+    const answer = await fetch(address, { ...init, signal: hurry.signal });
+    const body = answer.status === 204 ? null : await answer.json();
+    if (!answer.ok) throw new Refused(answer.status, body?.error?.message ?? body?.error);
+    return body;
+  } finally {
+    clearTimeout(patience);
+  }
 }
 
 interface Pass {

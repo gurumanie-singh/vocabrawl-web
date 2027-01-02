@@ -263,9 +263,7 @@
   grid-template-rows: auto minmax(0, 1fr) auto;
   max-width: calc(560px + 2 * var(--beside));
   margin: 0 auto;
-  padding: calc(var(--above) + 60px) calc(6px + var(--beside)) calc(10px + var(--below));
-  --key: clamp(38px, 7.2dvh, 54px);
-  --key-gap: clamp(5px, 1.3dvh, 9px);
+  padding: calc(var(--above) + 60px) calc(6px + var(--beside)) 0;
   -webkit-user-select: none;
   user-select: none;
 }
@@ -350,7 +348,6 @@
     grid-template: auto minmax(0, 1fr) / minmax(0, 1fr) minmax(0, 1.25fr);
     max-width: none;
     padding-top: calc(var(--above) + 52px);
-    --key: clamp(30px, 15dvh, 46px);
   }
   .code-page h1 {
     font-size: 2.2rem;

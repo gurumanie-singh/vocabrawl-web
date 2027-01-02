@@ -1,3 +1,4 @@
+import { WORD_LENGTHS, type WordLength } from '../games/game.ts';
 import { LONGEST_NAME } from '../match/players.ts';
 import type { Notice } from '../play/race.ts';
 import type { Router } from '../router.ts';
@@ -81,6 +82,10 @@ export function choiceRow<T>({ label, options, title, selected, onPick, isCompac
   new ResizeObserver(slide).observe(row);
   return row;
 }
+
+/** How long the hidden word is, for the games that have one. */
+export const lettersRow = (selected: WordLength, onPick: (letters: WordLength) => void): HTMLElement =>
+  h('div', { class: 'count letters-row' }, h('b', {}, 'Letters'), choiceRow({ label: 'How many letters', options: WORD_LENGTHS, title: String, selected, onPick, isCompact: true }));
 
 /** A few words about what just happened. The space is always kept, so nothing jumps. */
 export class NoticeLine {

@@ -2,19 +2,21 @@
 
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { DuelGame } from '../src/games/duel.ts';
+import { FlockGame } from '../src/games/flock.ts';
 import { FuseGame } from '../src/games/fuse.ts';
 import { type Game, GAMES, MAX_GUESSES, TIME_LIMIT } from '../src/games/game.ts';
 import { pointsFor } from '../src/games/ranking.ts';
 import { BRAWL, Lesson, SCRIPTS } from '../src/lessons/lesson.ts';
 import { BlitzPlay } from '../src/play/blitz.ts';
 import { CrackPlay } from '../src/play/crack.ts';
+import { FlockPlay } from '../src/play/flock.ts';
 import { GridPlay } from '../src/play/grid.ts';
 import { LadderPlay } from '../src/play/ladder.ts';
 import { ScramblePlay } from '../src/play/scramble.ts';
 import { TurnPlay } from '../src/play/turn.ts';
 import { bank } from './bank.ts';
 
-const PLAYS = { crack: CrackPlay, duel: TurnPlay, scramble: ScramblePlay, grid: GridPlay, ladder: LadderPlay, fuse: TurnPlay, blitz: BlitzPlay };
+const PLAYS = { crack: CrackPlay, duel: TurnPlay, scramble: ScramblePlay, grid: GridPlay, ladder: LadderPlay, fuse: TurnPlay, blitz: BlitzPlay, flock: FlockPlay };
 
 beforeEach(() => void vi.useFakeTimers());
 afterEach(() => vi.useRealTimers());
@@ -41,6 +43,11 @@ class Learner {
   /** One thing after another, the way the boards pass them on. */
   press(input: string): void {
     if (this.game === 'blitz') return this.play.choose(this.play.question.options.indexOf(input));
+    if (this.game === 'flock' && input.length > 1) {
+      // In any order.
+      for (const word of input.replace('>', '').split(' ').reverse()) this.play.pick(word);
+      return input.endsWith('>') ? this.play.submit() : undefined;
+    }
     for (const key of input) {
       if (key === '>') (this.play.enter ?? this.play.submit).call(this.play);
       else if (key === '~') this.play.mix();
@@ -104,8 +111,13 @@ describe.each([...GAMES])('%s', (game) => {
       const before = JSON.stringify([lesson.index, lesson.room.round.moves.length, play.game?.score, play.game?.index]);
       for (const key of 'QZ<>/~4') {
         if (lesson.step.press?.startsWith(key)) continue;
-        if (key === '<') play.delete?.();
+        if (key === '<') (play.delete ?? play.clear)?.call(play);
         else if (key === '/') play.skip?.();
+        else if (game === 'flock') {
+          if (/[QZ4]/.test(key)) learner.press(play.words.find((word: string) => !lesson.step.press?.includes(word)) ?? 'NOTHING');
+          else if (key === '>') play.submit();
+          else play.mix();
+        }
         else if (game === 'blitz') play.choose(play.question?.options.findIndex((word: string) => word !== lesson.step.press));
         else if (key !== '>' || play.enter || play.submit) learner.press(key === '~' && !play.mix ? 'Q' : /\d/.test(key) && !play.select ? 'Z' : key);
       }
@@ -122,10 +134,9 @@ describe.each([...GAMES])('%s', (game) => {
     const { words, steps } = SCRIPTS[game];
     for (const word of words.dictionary!) expect(bank.book.contains(word), word).toBe(true);
     for (const { press, rival } of steps) {
-      const word = (rival || press || '').replace('>', '');
-      if (word.length > 2) expect(bank.book.contains(word), word).toBe(true);
+      for (const word of (rival || press || '').replace('>', '').split(' ')) if (word.length > 2) expect(bank.book.contains(word), word).toBe(true);
     }
-    for (const word of words.answers ?? []) expect(bank.answers).toContain(word);
+    for (const word of words.answers ?? []) expect(bank.answers(5)).toContain(word);
     for (const word of words.scramble ?? []) expect(bank.scramble.get(word.length)).toContain(word);
     for (const line of words.fuse ?? []) expect([...bank.fuse.values()].flat().map(({ letters }) => letters)).toContain(line.split(' ')[1]);
     for (const line of words.meanings ?? []) {
@@ -235,6 +246,20 @@ describe('what the coach says is true', () => {
     expect(play.game.correct).toBe(2);
     expect(play.game.score).toBe(220);
     expect(TIME_LIMIT.blitz).toBe(60);
+  });
+
+  test('Flock: the trap, the four that are left, and how it ends', () => {
+    const { play, lesson } = at('flock', 'needed with');
+    const fruit = play.game.groups.find(({ name }: { name: string }) => name === 'Fruit')!;
+    expect(play.game.found).toEqual([fruit]);
+    expect(fruit.words).not.toContain('ORANGE');
+    expect(play.words).toContain('ORANGE');
+    expect(lesson.misses).toBe(0);
+    const { play: end } = at('flock', 'fall into place by themselves');
+    expect(end.game.isSolved).toBe(true);
+    expect(end.game.found.at(-1)!.name).toBe('Pets');
+    expect(last('flock')).toContain('three minutes, and four misses');
+    expect([TIME_LIMIT.flock, FlockGame.CHANCES]).toEqual([180, 4]);
   });
 
   test('Brawl: one point for everyone you beat, and one more for winning', () => {

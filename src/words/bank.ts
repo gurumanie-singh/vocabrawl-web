@@ -34,10 +34,16 @@ export interface Meaning {
   group: string;
 }
 
-/** Stands for exactly these lists, so players can tell whether theirs are the same. `tests/same-as-app.test.ts` works it out. */
-export const FINGERPRINT = 'n6rf24bwvnwz';
+/** Four words that belong together in Flock, and what they have in common. */
+export interface Group {
+  name: string;
+  words: string[];
+}
 
-export const LISTS = ['dictionary', 'answers', 'scramble', 'ladders', 'grids', 'fuse', 'meanings'] as const;
+/** Stands for exactly these lists, so players can tell whether theirs are the same. `tests/same-as-app.test.ts` works it out. */
+export const FINGERPRINT = '3f8yajjvfqod5';
+
+export const LISTS = ['dictionary', 'answers', 'scramble', 'ladders', 'grids', 'fuse', 'meanings', 'flocks'] as const;
 export type ListName = (typeof LISTS)[number];
 
 function grouped<T>(items: readonly T[], by: (item: T) => number): Map<number, T[]> {
@@ -53,26 +59,34 @@ function grouped<T>(items: readonly T[], by: (item: T) => number): Map<number, T
 
 export class WordBank {
   readonly book: WordBook;
-  /** Everyday five-letter words that can be the hidden word. */
-  readonly answers: string[];
+  /** Everyday words that can be the hidden word, grouped by length. */
+  private readonly hidden: Map<number, string[]>;
   /** Everyday words to unscramble, grouped by length. */
   readonly scramble: Map<number, string[]>;
   readonly ladders: Map<number, LadderPuzzle[]>;
   readonly grids: string[];
   readonly fuse: Map<number, FuseChunk[]>;
   readonly meanings: Meaning[];
+  /** Boards for Flock: four groups each, from easy to hard. */
+  readonly flocks: Group[][];
 
   constructor(read: (name: ListName) => Uint8Array) {
     const lines = (name: ListName): string[] =>
       new TextDecoder().decode(read(name)).split('\n').filter((line) => line !== '' && !line.startsWith('#'));
 
     this.book = new WordBook(read('dictionary'));
-    this.answers = lines('answers');
+    this.hidden = grouped(lines('answers'), (word) => word.length);
     this.scramble = grouped(lines('scramble'), (word) => word.length);
     this.ladders = grouped(lines('ladders').map(ladder), (puzzle) => puzzle.par);
     this.grids = lines('grids');
     this.fuse = grouped(lines('fuse').map(chunk), (part) => part.tier);
     this.meanings = lines('meanings').map(meaning);
+    this.flocks = lines('flocks').map((line) => line.split('|').map(group));
+  }
+
+  /** The words that can be the hidden one, with this many letters. */
+  answers(letters: number): readonly string[] {
+    return this.hidden.get(letters) ?? [];
   }
 }
 
@@ -84,6 +98,11 @@ function ladder(line: string): LadderPuzzle {
 function chunk(line: string): FuseChunk {
   const [tier, letters, ...examples] = line.split(' ');
   return { tier: Number(tier), letters: letters!, examples };
+}
+
+function group(text: string): Group {
+  const [name, words] = text.split('=');
+  return { name: name!, words: words!.split(',') };
 }
 
 function meaning(line: string): Meaning {

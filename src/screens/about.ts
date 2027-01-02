@@ -18,7 +18,7 @@ export class AboutScreen implements Screen {
       h('div', { class: 'column' },
         h('section', {},
           h('h1', { class: 'display', tabindex: -1 }, 'About'),
-          h('p', {}, 'Vocabrawl is seven quick word games. Brawl picks three of them at random. Play with friends, each on your own phone or computer, share one screen, or take on bots that keep up with you.'),
+          h('p', {}, 'Vocabrawl is eight quick word games. Brawl picks three of them at random. Play with friends, each on your own phone or computer, share one screen, or take on bots that keep up with you.'),
           APP_STORE_LINK && h('p', {}, 'The ', h('a', { href: APP_STORE_LINK }, 'iPhone app'), ' has the same games.')),
         h('section', {},
           h('h2', {}, 'Privacy'),

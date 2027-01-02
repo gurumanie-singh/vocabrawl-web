@@ -27,7 +27,7 @@ export function pageTitle(route: Route): string {
 }
 
 export function pageDescription(route: Route): string {
-  if (route === 'home') return 'Seven quick word games to play with friends online, or against bots. Free, with no account.';
+  if (route === 'home') return 'Eight quick word games to play with friends online, or against bots. Free, with no account.';
   if (route === 'room') return 'A friend has a room open and is waiting for you. Quick word games in your browser, with no account.';
   if (route === 'you') return 'How you’re doing in each game.';
   if (route === 'about') return 'What Vocabrawl is, how to get in touch, and who to thank for the words.';

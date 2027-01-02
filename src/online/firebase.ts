@@ -5,8 +5,8 @@
 // request, all of them documented at firebase.google.com/docs/reference/rest/database, so there's no
 // need for a library.
 
-import { uptime } from '../match/room.ts';
-import { newCode } from './code.ts';
+import { uptime } from '../match/uptime.ts';
+import { type Ticket, newCode } from './code.ts';
 import { ask, type Identity, Refused } from './identity.ts';
 import { DATABASE } from './servers.ts';
 import { type Heard, NoSuchRoom, type Wire } from './wire.ts';
@@ -25,20 +25,20 @@ const DAY = 86_400_000;
 const address = (path: string, token: string, extra = ''): string => `${DATABASE}/${path}.json?auth=${token}${extra}`;
 
 /** Writes something. Sent as plain text, which saves asking for permission first each time. */
-const write = (method: 'PUT' | 'PATCH' | 'DELETE', path: string, token: string, body?: unknown, extra = ''): Promise<any> =>
-  ask(address(path, token, `&x-http-method-override=${method}${extra}`), { method: 'POST', body: JSON.stringify(body), keepalive: method === 'DELETE' });
+const write = (method: 'PUT' | 'PATCH' | 'DELETE', path: string, token: string, body?: unknown, extra = '', hurry?: AbortController): Promise<any> =>
+  ask(address(path, token, `&x-http-method-override=${method}${extra}`), { method: 'POST', body: JSON.stringify(body), keepalive: method === 'DELETE' }, hurry);
 
 const isDenied = (problem: unknown): boolean => problem instanceof Refused && problem.message === 'Permission denied';
 
-/** Opens a new room, and returns its code. */
-export async function openRoom(identity: Identity): Promise<string> {
+/** Opens a new room. */
+export async function openRoom(identity: Identity): Promise<Ticket> {
   const token = await identity.token();
   for (let attempt = 1; ; attempt++) {
     const code = newCode();
     try {
-      const now: number = await write('PUT', `opened/${code}`, token, NOW);
-      sweep(token, now).catch(() => {});
-      return code;
+      const openedAt: number = await write('PUT', `opened/${code}`, token, NOW);
+      sweep(token, openedAt).catch(() => {});
+      return { code, openedAt };
     } catch (problem) {
       // Somebody already has this one.
       if (!isDenied(problem) || attempt === 5) throw problem;
@@ -68,6 +68,10 @@ export class FirebaseWire implements Wire {
   private stream: EventSource | undefined;
   private listenedAt = -Infinity;
   private checking: ReturnType<typeof setInterval> | undefined;
+  private checkedAt = Infinity;
+  /** Gives up on what's being sent, or on waiting to try again. */
+  private hurry: () => void = () => {};
+  private isHurried = false;
   private readonly others = new Set<string>();
   /** How far the database's clock is ahead of `uptime()`. The quickest message gets closest to it. */
   private ahead = -Infinity;
@@ -125,7 +129,13 @@ export class FirebaseWire implements Wire {
       } catch (problem) {
         if (problem instanceof Refused && problem.status === 401 && !isDenied(problem)) this.identity.expire();
         this.hasNews = true;
-        await new Promise((resolve) => setTimeout(resolve, 1000));
+        if (!this.isHurried) {
+          await new Promise<void>((resolve) => {
+            this.hurry = resolve;
+            setTimeout(resolve, 1000);
+          });
+        }
+        this.isHurried = false;
       }
     }
   }
@@ -133,7 +143,9 @@ export class FirebaseWire implements Wire {
   private async say(extra = ''): Promise<Entry> {
     const token = await this.identity.token();
     const says = this.composeNext();
-    const entry = await write('PUT', this.mine, token, { says, at: NOW }, extra);
+    const hurry = new AbortController();
+    this.hurry = () => hurry.abort();
+    const entry = await write('PUT', this.mine, token, { says, at: NOW }, extra, hurry);
     this.unsure = 0;
     return entry;
   }
@@ -163,9 +175,15 @@ export class FirebaseWire implements Wire {
     stream.addEventListener('auth_revoked', () => stream === this.stream && void this.listen());
   }
 
+  /** Once a second. */
   private check(): void {
+    const now = uptime();
+    const wasAsleep = now - this.checkedAt > 5;
+    this.checkedAt = now;
+    // Phones don't always say that they've been away.
+    if (wasAsleep) return this.reconnect();
     const isBroken = this.deafFor > FirebaseWire.DEAF_AFTER || this.stream?.readyState === EventSource.CLOSED;
-    if (isBroken && uptime() - this.listenedAt > 4) void this.listen();
+    if (isBroken && now - this.listenedAt > 4) void this.listen();
   }
 
   /** `path` is `/` for the whole room, or `/` and a player's id for one entry. */
@@ -215,9 +233,13 @@ export class FirebaseWire implements Wire {
     }
   };
 
+  /** Whatever was on its way may be lost, and would only hold up what comes next. */
   private readonly reconnect = (): void => {
+    this.isHurried = this.speaking !== undefined;
+    this.hurry();
     this.send();
-    void this.listen();
+    // Browsers have several ways to say the same thing.
+    if (uptime() - this.listenedAt > 1) void this.listen();
   };
 
   /** The page is closing. There's no time to wait for an answer, but the browser still delivers this. */

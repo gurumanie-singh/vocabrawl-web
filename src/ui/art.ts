@@ -1,3 +1,4 @@
+import { USUAL_LENGTH, type WordLength } from '../games/game.ts';
 import type { Choice } from '../text.ts';
 import { svg } from './dom.ts';
 import { isStill } from './motion.ts';
@@ -13,7 +14,8 @@ export class Art {
   private readonly draw: (time: number) => void;
   private frame = 0;
 
-  constructor(choice: Choice) {
+  /** `letters` is how long the hidden word is in Crack. */
+  constructor(choice: Choice, letters: WordLength = USUAL_LENGTH) {
     const isWholeFace = choice === 'brawl' || choice === 'duel';
     this.el = svg('svg', {
       class: isWholeFace ? 'art whole' : 'art',
@@ -21,7 +23,7 @@ export class Art {
       preserveAspectRatio: isWholeFace ? 'none' : 'xMaxYMin meet',
       'aria-hidden': 'true',
     });
-    this.draw = DRAWINGS[choice](this.el);
+    this.draw = DRAWINGS[choice](this.el, letters);
     this.draw(1);
   }
 
@@ -38,7 +40,7 @@ export class Art {
   }
 }
 
-type Drawing = (into: SVGSVGElement) => (time: number) => void;
+type Drawing = (into: SVGSVGElement, letters: WordLength) => (time: number) => void;
 
 const ease = (time: number): number => time * time * (3 - 2 * time);
 const clamp = (value: number): number => Math.min(Math.max(value, 0), 1);
@@ -85,14 +87,14 @@ const DRAWINGS: Record<Choice, Drawing> = {
     };
   },
 
-  /** Five squares turn over. Two are right, and one is out of place. */
-  crack(into) {
-    const squares = [0, 1, 2, 3, 4].map(() => svg('rect', { x: -8, y: -8, width: 16, height: 16, rx: 4, class: 'square' }));
+  /** A square for every letter turns over. Two are right, and one is out of place. */
+  crack(into, letters) {
+    const squares = Array.from({ length: letters }, () => svg('rect', { x: -8, y: -8, width: 16, height: 16, rx: 4, class: 'square' }));
     into.append(...squares);
     return (time) => squares.forEach((square, index) => {
-      const t = part(time, index, 5);
+      const t = part(time, index, letters);
       const tilt = index === 3 ? -14 * ease(t) : 0;
-      square.setAttribute('transform', `translate(${74 + index * 21} 31) rotate(${tilt}) scale(1 ${Math.max(0.04, Math.abs(Math.cos(Math.PI * t)))})`);
+      square.setAttribute('transform', `translate(${158 - (letters - 1 - index) * 21} 31) rotate(${tilt}) scale(1 ${Math.max(0.04, Math.abs(Math.cos(Math.PI * t)))})`);
       square.classList.toggle('filled', t > 0.5 && (index === 0 || index === 2));
     });
   },
@@ -144,6 +146,20 @@ const DRAWINGS: Record<Choice, Drawing> = {
       const jolt = Math.sin(time * Math.PI * 3) * (1 - time);
       bolt.setAttribute('transform', `translate(144 43) scale(${1 + jolt * 0.16}) rotate(${jolt * 10})`);
     };
+  },
+
+  /** Four birds from all over find each other. */
+  flock(into) {
+    const birds = ([[140, 21, 162, 74, 24], [106, 31, 72, 6, -20], [153, 49, 180, 20, -16], [119, 59, 90, 88, 18]] as const)
+      .map(([x, y, fromX, fromY, lean]) => ({ el: svg('path', { class: 'stroke' }), x, y, fromX, fromY, lean }));
+    into.append(...birds.map(({ el }) => el));
+    return (time) => birds.forEach(({ el, x, y, fromX, fromY, lean }, index) => {
+      const away = 1 - ease(part(time, index, 4));
+      // The wings go up and down on the way.
+      const tip = -2 + 9 * Math.sin(time * Math.PI * 6 + index) * (1 - time);
+      el.setAttribute('d', `M-14 ${tip}C-10 -9 -3 -8 0 2C3 -8 10 -9 14 ${tip}`);
+      el.setAttribute('transform', `translate(${x + (fromX - x) * away} ${y + (fromY - y) * away}) rotate(${lean * away})`);
+    });
   },
 };
 

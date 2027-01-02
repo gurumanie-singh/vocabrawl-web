@@ -84,5 +84,18 @@
       { "say": "Right! The more you get in a row, the more each one is worth. What’s this one?", "press": "VOLCANO" },
       { "say": "Don’t guess, though. A wrong answer costs you a second and ends your run. You have one minute." }
     ]
+  },
+  "flock": {
+    "seed": 1,
+    "words": {
+      "flocks": ["Pets=CAT,DOG,RABBIT,HAMSTER|Fruit=APPLE,PEAR,FIG,BANANA|In a box of crayons=RED,BLUE,GREEN,ORANGE|___ ball=FOOT,SNOW,EYE,BASKET"],
+      "dictionary": ["APPLE"]
+    },
+    "steps": [
+      { "say": "Four groups of four hide in here. Pick the fruit: **APPLE**, **PEAR**, **FIG** and **BANANA**. Then press Check.", "press": "APPLE PEAR FIG BANANA>" },
+      { "say": "Right! **ORANGE** is a fruit too, but it’s needed with **RED**, **BLUE** and **GREEN**. Every word has one place.", "press": "RED BLUE GREEN ORANGE>" },
+      { "say": "Some groups are sneaky. What could follow **FOOT**, **SNOW**, **EYE** and **BASKET**?", "press": "FOOT SNOW EYE BASKET>" },
+      { "say": "A ball! The last four fall into place by themselves. You have three minutes, and four misses end it." }
+    ]
   }
 }

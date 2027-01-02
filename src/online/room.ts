@@ -1,22 +1,27 @@
-import { isTurnBased, MAX_PLAYERS, minimumPlayers, type Progress, TIME_LIMIT } from '../games/game.ts';
+import { isTurnBased, MAX_PLAYERS, minimumPlayers, type Progress, TIME_LIMIT, USUAL_LENGTH, type WordLength } from '../games/game.ts';
 import type { TurnGame, TurnMove } from '../games/turns.ts';
 import { distinct, seat, type Seat } from '../match/players.ts';
 import { brawl, Room, type RoomOptions } from '../match/room.ts';
 import type { Choice } from '../text.ts';
+import { isExpired, type Ticket } from './code.ts';
 import {
-  byRank, CONTENT, decode, encode, type Message, type MoveRequest, type Rank, type Refusal, type RoundState, type SeatState, type Snapshot, type Update,
+  byRank, CONTENT, decode, encode, type Message, type MoveRequest, type Rank, type Refusal, type RoundState, type SeatState, type Setup, type Snapshot, type Update,
 } from './messages.ts';
 import { type Heard, NoSuchRoom, type Wire } from './wire.ts';
 
 /** Why this page isn't in the room any more. */
-export type Ending = Refusal | 'everyoneLeft' | 'noSuchRoom' | 'connectionLost' | 'openElsewhere';
+export type Ending = Refusal | 'everyoneLeft' | 'noSuchRoom' | 'expired' | 'connectionLost' | 'openElsewhere';
 
-export interface OnlineOptions extends Pick<RoomOptions, 'bank' | 'clock' | 'makeSeed' | 'onFinish'> {
+export interface OnlineOptions extends Pick<RoomOptions, 'bank' | 'clock' | 'letters' | 'makeSeed' | 'onFinish'> {
   wire: Wire;
   name: string;
   mark: number;
   /** What to play, from whoever opens the room. Everyone else finds out when they come in. */
   opening?: Choice;
+  /** When the room was opened, as far as this page knows. */
+  openedAt?: number | null;
+  /** The time of day, in milliseconds since 1970. */
+  today?: () => number;
   /** Settles who takes over when whoever runs the room leaves. */
   roll?: number;
 }
@@ -55,8 +60,12 @@ export class OnlineRoom extends Room {
   static readonly GONE_AFTER_CLOSING = 6;
   /** Without them the match would be over, so they get longer to come back. */
   static readonly LAST_ONE = 2;
+  /** In a match, whoever runs the room is replaced this soon after going quiet. They keep their place for longer. */
+  static readonly HAND_OVER_AFTER = 7;
   /** Nobody can hold up a brawl for longer than this by not looking at the scores. */
   static readonly NEXT_ROUND_AFTER = 14;
+  /** Nor a rematch, once somebody has asked for one. */
+  static readonly REMATCH_AFTER = 20;
   static readonly GIVE_UP_AFTER = 40;
   /** Everyone hears themselves at least every few seconds. Any longer, and this page may be the one with the problem. */
   static readonly DOUBT_AFTER = 4;
@@ -66,6 +75,8 @@ export class OnlineRoom extends Room {
   /** Whoever runs the room, once this page has heard from them. */
   hostID: string | null = null;
   ending: Ending | null = null;
+  /** When the room was opened, in milliseconds since 1970. */
+  openedAt: number | null;
   /** Everyone who has left so far, the latest one last. */
   readonly departures: Seat[] = [];
   /** This player's word, sent but not yet confirmed. */
@@ -74,6 +85,7 @@ export class OnlineRoom extends Room {
   /** Time for everyone's last score to arrive. */
   protected override readonly grace = 1.5;
   private readonly wire: Wire;
+  private readonly today: () => number;
   /** How this player would like to look. Whoever runs the room changes it if somebody else already looks like that. */
   private readonly newcomer: Seat;
   private rank: Rank;
@@ -86,6 +98,13 @@ export class OnlineRoom extends Room {
   /** For how long nothing has got through. */
   private silence = 0;
   private scoresShownAt = 0;
+  /** When somebody was first ready to play again. */
+  private askedAt: number | null = null;
+  private sentAt = 0;
+  /** When the round began, by the latest few pictures. */
+  private starts: { heardAt: number; startsAt: number }[] = [];
+  /** This page was asleep, so somebody else may run the room by now. It listens first. */
+  private heldUntil = -Infinity;
   private hasLeft = false;
   private readonly heardAt = new Map<string, number>();
   private readonly closed = new Set<string>();
@@ -97,9 +116,11 @@ export class OnlineRoom extends Room {
   private readonly guests = new Map<string, Update>();
   private readonly refused = new Map<string, Refusal>();
 
-  constructor({ wire, name, mark, opening, roll = Math.floor(Math.random() * 2 ** 32), ...options }: OnlineOptions) {
+  constructor({ wire, name, mark, opening, openedAt = null, today = Date.now, roll = Math.floor(Math.random() * 2 ** 32), ...options }: OnlineOptions) {
     super({ ...options, style: 'online', seats: [seat(wire.id, name, mark)], ...setupFor(opening ?? 'crack', roll) });
     this.wire = wire;
+    this.openedAt = openedAt;
+    this.today = today;
     this.newcomer = seat(wire.id, name, mark);
     this.rank = { created: opening !== undefined, roll, id: wire.id };
     this.seats[0]!.rank = this.rank;
@@ -118,7 +139,7 @@ export class OnlineRoom extends Room {
       await this.wire.enter();
       this.enteredAt = this.lastTick = this.clock();
     } catch (problem) {
-      this.end(problem instanceof NoSuchRoom ? 'noSuchRoom' : 'connectionLost');
+      this.end(!(problem instanceof NoSuchRoom) ? 'connectionLost' : this.isOld ? 'expired' : 'noSuchRoom');
     }
     return this;
   }
@@ -132,6 +153,15 @@ export class OnlineRoom extends Room {
   /** What friends need to come in. */
   get code(): string {
     return this.wire.code;
+  }
+
+  private get isOld(): boolean {
+    return this.openedAt !== null && isExpired(this.openedAt, this.today());
+  }
+
+  /** The same, for a link. */
+  get ticket(): Ticket {
+    return { code: this.code, openedAt: this.openedAt };
   }
 
   get isHost(): boolean {
@@ -181,9 +211,31 @@ export class OnlineRoom extends Room {
     return this.seats.filter((other) => other.skill === null && other.presence === 'here' && !other.isReady);
   }
 
-  /** How long until the next round begins by itself, or `null` when it waits for everyone. */
+  /** How long until the next round begins by itself, or `null` when it waits for someone to ask for it. */
   get startsIn(): number | null {
-    return this.phase !== 'scores' || this.isLastRound ? null : Math.max(0, this.scoresShownAt + OnlineRoom.NEXT_ROUND_AFTER - this.clock());
+    if (this.phase !== 'scores') return null;
+    const at = this.isLastRound ? this.askedAt && this.askedAt + OnlineRoom.REMATCH_AFTER : this.scoresShownAt + OnlineRoom.NEXT_ROUND_AFTER;
+    return at === null ? null : Math.max(0, at - this.clock());
+  }
+
+  /** Who would like to play again, this player aside. */
+  get asking(): Seat[] {
+    return this.phase === 'scores' && this.isLastRound ? this.company.filter(({ isReady }) => isReady) : [];
+  }
+
+  /** False while all four chairs are taken, which ends with the round. */
+  get hasChair(): boolean {
+    return this.mySeat !== undefined;
+  }
+
+  /** True after being away for so long that the turns went on without this player. */
+  get isSittingOut(): boolean {
+    return this.turnGame !== null && this.round.left.has(this.me);
+  }
+
+  /** For how long a word has been on its way. */
+  get sentFor(): number {
+    return this.isUnconfirmed ? this.clock() - this.sentAt : 0;
   }
 
   get canStart(): boolean {
@@ -211,11 +263,14 @@ export class OnlineRoom extends Room {
   // Playing
 
   /** Changes what's played, before it starts. */
-  choose(choice: Choice): void {
-    if (!this.isHost || this.phase !== 'gathering' || choice === this.choice) return;
-    const { games, isMix } = setupFor(choice, this.makeSeed());
-    this.games = games;
-    this.isMix = isMix!;
+  choose(choice: Choice, letters: WordLength = this.letters): void {
+    if (!this.isHost || this.phase !== 'gathering' || (choice === this.choice && letters === this.letters)) return;
+    if (choice !== this.choice) {
+      const { games, isMix } = setupFor(choice, this.makeSeed());
+      this.games = games;
+      this.isMix = isMix!;
+    }
+    this.letters = this.isMix ? USUAL_LENGTH : letters;
     this.needsSend = true;
   }
 
@@ -234,6 +289,7 @@ export class OnlineRoom extends Room {
   protected override submit(word: string): void {
     if (this.isHost) return super.submit(word);
     this.pending = { roundID: this.round.id, index: this.round.moves.length, word };
+    this.sentAt = this.clock();
     this.needsSend = true;
   }
 
@@ -280,16 +336,21 @@ export class OnlineRoom extends Room {
     const gap = now - this.lastTick;
     this.lastTick = now;
     if (gap > 2 || this.wire.deafFor > OnlineRoom.DOUBT_AFTER) this.excuseEveryone(gap, now);
+    if (gap > OnlineRoom.HAND_OVER_AFTER - 2) this.heldUntil = now + 2;
     // Only counted while this page is awake.
     this.silence = this.isConnected ? 0 : this.silence + Math.min(gap, 1);
     if (this.silence > OnlineRoom.GIVE_UP_AFTER) return this.end('connectionLost');
 
     this.watch(now);
     if (this.ending) return;
+    // Nobody can find their way here any more. A match that's going on may still be finished.
+    if (this.phase === 'gathering' && this.isOld) return this.end('expired');
     if (this.hostID === null) this.chooseHost(now);
-    if (this.isHost) {
+    this.askedAt = this.phase === 'scores' && this.isLastRound && this.present.some(({ isReady }) => isReady) ? this.askedAt ?? now : null;
+    // Out of reach, or only just back, this page can't know what the others have decided.
+    if (this.isHost && this.isConnected && now >= this.heldUntil) {
       this.run(now);
-      if (this.phase === 'scores') this.advanceIfReady(now);
+      if (this.phase === 'scores') this.advanceIfReady();
     }
     this.sendIfNeeded(now);
   }
@@ -336,9 +397,8 @@ export class OnlineRoom extends Room {
   }
 
   /** Starts the next round once everyone has seen the scores, or after a while. */
-  private advanceIfReady(now: number): void {
-    const isOverdue = !this.isLastRound && now - this.scoresShownAt >= OnlineRoom.NEXT_ROUND_AFTER;
-    if (this.waitingFor.length === 0 || isOverdue) this.advance();
+  private advanceIfReady(): void {
+    if (this.waitingFor.length === 0 || this.startsIn === 0) this.advance();
   }
 
   /** Someone would like to come in. */
@@ -397,6 +457,10 @@ export class OnlineRoom extends Room {
     return encode(this.me, this.isHost ? { snapshot: this.picture() } : { update: this.myPart() });
   }
 
+  private get setup(): Setup {
+    return { games: [...this.games], isMix: this.isMix, letters: this.letters };
+  }
+
   /** Everything, as the host sees it. */
   private picture(): Snapshot {
     const { round } = this;
@@ -406,10 +470,10 @@ export class OnlineRoom extends Room {
       seats: this.seats.map(({ id, name, mark, rank, skill, presence, isReady, points, wins }) => ({
         card: { id, name, avatar: mark }, rank, botSkill: skill ?? undefined, presence, isReady, points, wins,
       })),
-      setup: { games: [...this.games], isMix: this.isMix },
+      setup: this.setup, openedAt: this.openedAt ?? undefined,
       phase: this.phase as Snapshot['phase'],
       round: this.phase === 'gathering' ? undefined : {
-        id: round.id, index: round.index, game: round.game, seed: round.seed, players: [...round.players], elapsed: this.elapsed,
+        id: round.id, index: round.index, game: round.game, seed: round.seed, letters: round.letters, players: [...round.players], elapsed: this.elapsed,
         progress: Object.fromEntries(round.progress), moves: round.moves.map((move) => ({ word: '', ...move })), left: [...round.left], standings: round.standings,
       },
       refused: Object.fromEntries(this.refused),
@@ -421,7 +485,7 @@ export class OnlineRoom extends Room {
     const { round, isReady, newcomer: { name, mark } } = this;
     const isRacing = this.phase === 'playing' && this.isPlaying && !isTurnBased(round.game);
     return {
-      card: { id: this.me, name, avatar: mark }, rank: this.rank, wants: { games: [...this.games], isMix: this.isMix }, content: CONTENT, isReady,
+      card: { id: this.me, name, avatar: mark }, rank: this.rank, wants: this.setup, content: CONTENT, isReady,
       roundID: this.phase === 'gathering' ? undefined : round.id,
       progress: isRacing ? this.progressOf(this.me) : undefined,
       move: this.isUnconfirmed ? this.pending! : undefined,
@@ -493,7 +557,7 @@ export class OnlineRoom extends Room {
   }
 
   /** Brings this screen in line with what the host sees. `at` is when that was. */
-  private take({ seats, setup, phase, round }: Snapshot, at: number): void {
+  private take({ seats, setup, openedAt, phase, round }: Snapshot, at: number): void {
     const { phase: before, round: { id }, isReady, company } = this;
     this.seats = seats.map(asSeat);
     for (const other of this.seats) if (this.parted.has(other.id)) other.presence = 'gone';
@@ -501,6 +565,8 @@ export class OnlineRoom extends Room {
     for (const old of company) if (!this.present.some((other) => other.id === old.id)) this.note(old);
     this.games = setup.games;
     this.isMix = setup.isMix;
+    this.letters = setup.letters;
+    this.openedAt = openedAt ?? this.openedAt;
     if (round) this.takeRound(round, at);
     else this.clearTable();
     this.phase = phase;
@@ -516,11 +582,11 @@ export class OnlineRoom extends Room {
     const startsAt = at - theirs.elapsed;
     if (theirs.id !== this.round.id) {
       this.pending = null;
+      this.starts = [];
       return this.deal({ ...theirs, startsAt, progress: new Map(Object.entries(theirs.progress)), left: new Set(theirs.left) });
     }
     const { round } = this;
-    // The message spent a moment on its way, so the true start is the earliest that any has implied.
-    round.startsAt = Math.min(round.startsAt, startsAt);
+    this.keepTime(startsAt);
     round.standings = theirs.standings;
     for (const id of theirs.left) round.left.add(id);
     const isOver = theirs.standings.length > 0;
@@ -531,16 +597,34 @@ export class OnlineRoom extends Room {
     this.takeMoves(theirs.moves);
   }
 
+  /**
+   * Messages spend a moment on their way, so the true start is the earliest that any has implied. If
+   * all of the latest ones say it was later, the host's clock has stood still, and this one waits too.
+   * Otherwise this player's turns would be over before they begin.
+   */
+  private keepTime(startsAt: number): void {
+    const { round, starts } = this, now = this.clock();
+    starts.push({ heardAt: now, startsAt });
+    while (starts.length > 2 && now - starts[0]!.heardAt > 6) starts.shift();
+    const earliest = Math.min(...starts.map((start) => start.startsAt));
+    const isLate = now - starts[0]!.heardAt > 2 && earliest - round.startsAt > 1.5;
+    round.startsAt = isLate ? earliest : Math.min(round.startsAt, startsAt);
+  }
+
   private takeMoves(theirs: readonly TurnMove[]): void {
-    const { moves } = this.round;
+    const { moves, id } = this.round;
     const isSame = (move: TurnMove, index: number) => theirs[index]?.time === move.time && theirs[index]!.player === move.player && theirs[index]!.kind === move.kind;
-    if (!moves.every(isSame)) {
-      // Someone else runs the room now, and hadn't heard of the last move.
+    const first = moves.findIndex((move, index) => !isSame(move, index));
+    if (first >= 0) {
+      // Someone else runs the room now, and hadn't heard of the last move. If it was this player's, it's sent again.
+      const lost = moves[first]!;
+      if (first === theirs.length && lost.kind === 'word' && lost.player === this.me) this.pending = { roundID: id, index: first, word: lost.word! };
       moves.length = 0;
       this.layBoard();
     }
     for (const move of theirs.slice(moves.length)) super.move(move);
     if (!this.isUnconfirmed) this.pending = null;
+    else if (first >= 0) this.needsSend = true;
   }
 
   // Who runs the room
@@ -573,6 +657,7 @@ export class OnlineRoom extends Room {
     this.hostRank = this.rank;
     this.term += 1;
     this.revision = 0;
+    const word = this.sentWord;
     this.pending = null;
     this.scoresShownAt = now;
     for (const other of this.seats) {
@@ -590,6 +675,8 @@ export class OnlineRoom extends Room {
     // Came in just now, so nobody has given this player a chair yet.
     if (!this.mySeat) this.admit(this.myPart());
     this.prepareBots();
+    // It was on its way to whoever ran the room before.
+    if (word) this.play(word);
     for (const [id, guest] of this.guests) this.listenTo(guest, id);
     this.needsSend = true;
   }
@@ -667,6 +754,8 @@ export class OnlineRoom extends Room {
         theirs.presence = 'away';
         this.needsSend = true;
       }
+      // The others play on without waiting to see whether the host comes back.
+      if (!this.isHost && !isWaiting && !hasClosed && quiet > OnlineRoom.HAND_OVER_AFTER) return this.replaceHost(now);
     }
   }
 }

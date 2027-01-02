@@ -32,8 +32,8 @@ export const seat = (id: string, name: string, mark: number, skill: number | nul
 export const cleanName = (typed: string, otherwise: string): string =>
   [...typed.replace(/\s+/g, ' ').trim()].slice(0, LONGEST_NAME).join('').trim() || otherwise;
 
-/** A small spread, so two bots at the same level don't play alike. */
-export const botSkill = (skill: number, index: number): number => Math.min(Math.max(skill + [0, -0.06, 0.06][index % 3]!, 0), 1);
+/** A small spread, so that not every bot at a table plays alike, and there's always somebody to beat. */
+export const botSkill = (skill: number, index: number): number => Math.min(Math.max(skill + [0, -0.12, 0.08][index % 3]!, 0), 1);
 
 /** You and some bots, each with a mark of its own in a colour nobody else has. */
 export function withBots(mark: number, count: number, skill: number, roll: () => number = Math.random): Seat[] {

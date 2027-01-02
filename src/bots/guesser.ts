@@ -1,64 +1,75 @@
-import { type Guess, type Mark } from '../games/game.ts';
+import type { Guess, Mark } from '../games/game.ts';
 import type { SeededRandom } from '../games/random.ts';
-import { clamp } from './skill.ts';
+import { blend, clamp } from './skill.ts';
+
+/** What a guess is worth if a word turns out to be the hidden one. */
+type Worth = (guess: string, answer: string) => number;
 
 /**
  * Picks a bot's next guess in Crack and Duel.
  *
  * It sees only what a player sees: the words tried and their colours. It is never given the answer.
- * Weaker bots sometimes remember just the green letters, the way people do when they're rushing, and
- * stronger ones compare a few candidates and take the one that narrows things down most.
+ * It makes the mistakes people make: some words don't come to mind, and now and then it overlooks what
+ * an earlier word said, though never a green letter. Stronger bots compare a few words and take the one
+ * that tells them most, or earns them most.
  */
 export class BotGuesser {
   private readonly skill: number;
+  /** The words that would come to mind. */
+  private readonly words: readonly string[];
 
-  constructor(private readonly words: readonly string[], skill: number) {
+  /** `memory` is the same for the whole game, so a word that doesn't come to mind never does. */
+  constructor(private readonly all: readonly string[], skill: number, memory: SeededRandom) {
     this.skill = clamp(skill);
+    const known = 1 - 0.24 * (1 - this.skill) ** 1.6;
+    this.words = this.skill === 1 ? all : all.filter(() => memory.chance(known));
   }
 
-  /** Chance of overlooking clues on a guess. Tuned by simulating 20,000 games at each level. */
-  private get slipChance(): number {
-    return 0.92 * (1 - this.skill) ** 1.9 + 0.015;
-  }
-
-  /** How many candidates it weighs up before choosing. */
+  /** How many words it weighs up before choosing. */
   private get considered(): number {
-    return 1 + Math.trunc(this.skill * this.skill * 11 + 0.5);
+    return 1 + Math.trunc(this.skill * this.skill * 9 + 0.5);
   }
 
-  nextGuess(guesses: readonly Guess[], random: SeededRandom): string {
-    const { words } = this;
-    if (words.length === 0) return 'WORDS';
-    if (guesses.length === 0) return this.skill > 0.6 ? this.sharpest(words, random) : words[random.int(words.length)]!;
+  nextGuess(guesses: readonly Guess[], random: SeededRandom, worth?: Worth): string {
+    if (this.words.length === 0) return this.all[0] ?? 'WORDS';
+    if (guesses.length === 0) return this.skill > 0.6 ? this.best(this.words, random, worth) : random.pick(this.words)!;
 
-    const tried = guesses.map(({ word, marks }) => ({ word, marks, seen: asNumber(marks) }));
-    const slips = random.chance(this.slipChance);
-    const candidates = words.filter((word) => tried.every((guess) => slips
+    const overlooks = 0.34 * (1 - this.skill) ** 1.3 + 0.01;
+    const tried = guesses.map(({ word, marks }) => ({ word, marks, seen: asNumber(marks), isOverlooked: random.chance(overlooks) }));
+    const fits = (word: string): boolean => tried.every((guess) => (guess.isOverlooked
       ? guess.word !== word && guess.marks.every((mark, index) => mark !== 2 || word[index] === guess.word[index])
       : pattern(guess.word, word) === guess.seen));
-    if (candidates.length === 0) return words[random.int(words.length)]!;
-    if (candidates.length > 2 && this.considered > 1) return this.sharpest(candidates, random);
-    return candidates[random.int(candidates.length)]!;
+    const candidates = this.words.filter(fits);
+    // Nothing comes to mind. After a good look, something often does.
+    if (candidates.length === 0) return (random.chance(blend(this.skill, 0.3, 0.9)) ? this.all.find(fits) : undefined) ?? random.pick(this.words)!;
+    return candidates.length > 2 && this.considered > 1 ? this.best(candidates, random, worth) : random.pick(candidates)!;
   }
 
   /**
-   * The candidate whose colours would split the remaining words most evenly, out of a small random
-   * handful.
+   * The most useful of a small random handful: the one that's worth most, or whose colours would split the
+   * remaining words most evenly.
    */
-  private sharpest(pool: readonly string[], random: SeededRandom): string {
+  private best(pool: readonly string[], random: SeededRandom, worth?: Worth): string {
     let best = pool[random.int(pool.length)]!;
-    let bestCost = Infinity;
+    let bestScore = -Infinity;
     const sampleSize = Math.min(pool.length, 60);
     for (let attempt = 0; attempt < this.considered; attempt++) {
       const candidate = pool[random.int(pool.length)]!;
-      const buckets = new Uint8Array(243);
+      const buckets = new Map<number, number>();
+      let score = 0;
       for (let sample = 0; sample < sampleSize; sample++) {
         const other = pool.length <= 60 ? pool[sample]! : pool[random.int(pool.length)]!;
-        buckets[pattern(candidate, other)]! += 1;
+        if (worth) {
+          score += worth(candidate, other);
+        } else {
+          const seen = pattern(candidate, other), count = buckets.get(seen) ?? 0;
+          buckets.set(seen, count + 1);
+          // The sum of the squares, one word at a time. Fewer together is better.
+          score -= 2 * count + 1;
+        }
       }
-      const cost = buckets.reduce((sum, count) => sum + count * count, 0);
-      if (cost < bestCost) {
-        bestCost = cost;
+      if (score > bestScore) {
+        bestScore = score;
         best = candidate;
       }
     }
@@ -70,18 +81,19 @@ const asNumber = (marks: readonly Mark[]): number => marks.reduce<number>((sum, 
 
 /** The same rules as `marksFor`, packed into one number and without making any objects. */
 export function pattern(guess: string, answer: string): number {
+  const { length } = guess;
   let used = 0, exact = 0;
-  for (let index = 0; index < 5; index++) {
+  for (let index = 0; index < length; index++) {
     if (guess.charCodeAt(index) === answer.charCodeAt(index)) exact |= 1 << index;
   }
   used = exact;
   let result = 0;
-  for (let index = 0; index < 5; index++) {
+  for (let index = 0; index < length; index++) {
     let mark = 0;
     if (exact & (1 << index)) {
       mark = 2;
     } else {
-      for (let other = 0; other < 5; other++) {
+      for (let other = 0; other < length; other++) {
         if (used & (1 << other) || guess.charCodeAt(index) !== answer.charCodeAt(other)) continue;
         used |= 1 << other;
         mark = 1;

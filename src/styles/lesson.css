@@ -116,7 +116,10 @@
 .teaching .letters:has([data-wanted]) .loose:not([data-wanted], .placed) {
   opacity: 0.55;
 }
-.teaching .keyboard[inert] {
+.teaching .flock:has([data-wanted]) .word-tile:not([data-wanted], [aria-pressed='true']) {
+  opacity: 0.6;
+}
+.teaching .keyboard.off {
   opacity: 0.6;
 }
 [data-wanted] {
@@ -125,14 +128,16 @@
   position: relative;
   z-index: 1;
 }
+/* Dark means picked here, so this one only has the ring. */
+.word-tile[data-wanted] {
+  --color: var(--raised);
+  --on: var(--text);
+}
 .key[data-wanted] {
   background: var(--color);
   color: var(--on);
   /* At once, or a quick typist would be ahead of it. */
   transition-duration: 0.03s;
-}
-.key[data-wanted] .cross {
-  stroke: var(--color);
 }
 [data-wanted]::before {
   content: '';
@@ -201,11 +206,24 @@
 .teaching .controls:not(:has(.tools)) {
   row-gap: 0;
 }
+/* Flock says how many misses are left, over everything there is to press. */
+.teaching[data-game='flock'] .controls {
+  grid-template-rows: auto auto minmax(58px, auto);
+}
+.teaching[data-game='flock'] .chances {
+  grid-row: 1;
+}
+.teaching[data-game='flock'] .tools {
+  grid-row: 2;
+}
+.teaching[data-game='flock'] .go-on {
+  grid-row: 3;
+}
 /* Slow to go, but back at once, so the first key is never missed. */
 .teaching .controls > * {
   transition: opacity 0.2s;
 }
-.teaching .resting > :not(.go-on, .tools) {
+.teaching .resting > :not(.go-on, .tools, .chances) {
   visibility: hidden;
   opacity: 0;
   transition:
@@ -314,6 +332,9 @@
   }
   .teaching .controls {
     grid-template-rows: auto minmax(46px, auto);
+  }
+  .teaching[data-game='flock'] .controls {
+    grid-template-rows: auto auto minmax(46px, auto);
   }
   .go-on {
     height: 46px;

@@ -1,6 +1,7 @@
 // The real connection, in front of a stand-in for the browser and the database.
 
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+import { uptime } from '../src/match/uptime.ts';
 import { FirebaseWire, openRoom } from '../src/online/firebase.ts';
 import { Identity } from '../src/online/identity.ts';
 import { DATABASE, RENEW, SIGN_UP } from '../src/online/servers.ts';
@@ -43,6 +44,8 @@ class Database {
   isDown = false;
   /** Nothing that's sent arrives, but reading works. */
   isDeaf = false;
+  /** Nothing is answered, and nothing fails either. */
+  isStuck = false;
   hasRoom = true;
   room: Record<string, Entry> = {};
   readonly streams = new Set<Stream>();
@@ -70,7 +73,8 @@ class Database {
     return { token, seconds: '3600' };
   }
 
-  readonly fetch = async (address: string, { method = 'GET', body }: RequestInit = {}): Promise<Response> => {
+  readonly fetch = async (address: string, { method = 'GET', body, signal }: RequestInit = {}): Promise<Response> => {
+    if (this.isStuck) await new Promise((_, fail) => signal?.addEventListener('abort', () => fail(new DOMException('', 'AbortError'))));
     if (this.isDown || (this.isDeaf && method !== 'GET')) throw new TypeError('Failed to fetch');
     const answer = (status: number, data: unknown) => new Response(status === 204 ? null : JSON.stringify(data), { status });
     if (address === SIGN_UP) {
@@ -171,6 +175,24 @@ test.each([3, 7, 12, 30])('after %i seconds without a connection, it still knows
   wire.leave(true);
 });
 
+test('after a locked screen, what was on its way then doesn’t hold anything up', async () => {
+  const { wire, heard } = await someone();
+  await pass(3);
+  database.isStuck = true;
+  await pass(3);
+  // The phone sleeps. Its steady clock stands still, and nobody tells the page.
+  const before = uptime();
+  vi.setSystemTime(Date.now() + 20_000);
+  expect(uptime() - before).toBeCloseTo(20, 1);
+  expect(wire.deafFor).toBeGreaterThan(20);
+  database.isStuck = false;
+  await pass(1.2);
+  expect(wire.deafFor).toBeLessThan(1);
+  expect(database.streams.size).toBe(1);
+  expect(heard).toEqual([]);
+  wire.leave(true);
+});
+
 test('hears about it when somebody left while it was cut off', async () => {
   const { wire, heard } = await someone();
   database.write('friend', { says: 'hello', at: Date.now() });
@@ -237,5 +259,7 @@ test('no such room, or no connection', async () => {
 });
 
 test('opens a room with a code that can be read out', async () => {
-  expect(await openRoom(await Identity.get())).toMatch(/^[BCDFGHJKLMNPQRTVWXZ]{6}$/);
+  const { code, openedAt } = await openRoom(await Identity.get());
+  expect(code).toMatch(/^[BCDFGHJKLMNPQRTVWXZ]{6}$/);
+  expect(Math.abs(openedAt! - Date.now())).toBeLessThan(60_000);
 });

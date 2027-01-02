@@ -32,6 +32,9 @@ export class PretendNetwork {
     this.random = new SeededRandom(seed, 'network');
   }
 
+  /** The time of day, for everyone alike. */
+  readonly today = (): number => 1_800_000_000_000 + this.now * 1000;
+
   /** Opens a page in the room, with someone at it. The first one opens the room. */
   add(options: Partial<OnlineOptions> = {}, skill = 0.6): Page {
     const page = new Page(this, `player${this.pages.length + 1}`, skill, options);
@@ -62,6 +65,12 @@ export class PretendNetwork {
     this.due = this.due.filter(({ at }) => at > this.now);
     for (const { go } of ready) go();
     for (const page of this.pages) page.step();
+    for (const page of this.pages) page.check(this.host);
+  }
+
+  /** Whoever took over last, if more than one page thinks it runs the room. */
+  get host(): OnlineRoom | undefined {
+    return this.open.filter(({ room, isAsleep, isOffline }) => room.isHost && !isAsleep && !isOffline).map(({ room }) => room).sort((a, b) => b['term'] - a['term'])[0];
   }
 
   /** Lets time pass, with everyone playing. */
@@ -233,7 +242,10 @@ export class Page {
   private beats: Beat[] = [];
   private scoresSince: number | null = null;
   /** Every device's clock shows something else. */
-  private readonly offset: number;
+  private offset: number;
+  /** For how long it has been this player's turn without the page letting them play. */
+  shutOutFor = 0;
+  longestShutOut = 0;
 
   constructor(private readonly network: PretendNetwork, readonly id: string, private readonly skill: number, options: Partial<OnlineOptions>) {
     this.offset = network.random.int(10_000) - 5000;
@@ -241,7 +253,7 @@ export class Page {
     let seeds = network.random.int(2 ** 30);
     this.room = new OnlineRoom({
       wire: this.wire, name: id, mark: network.random.int(8), bank, roll: network.random.int(2 ** 32),
-      clock: () => network.now + this.offset, makeSeed: () => seeds++, onFinish: () => (this.finished += 1), ...options,
+      clock: () => network.now + this.offset, today: network.today, openedAt: options.opening ? network.today() : null, makeSeed: () => seeds++, onFinish: () => (this.finished += 1), ...options,
     });
   }
 
@@ -257,12 +269,28 @@ export class Page {
     this.room.tick();
   }
 
-  sleep(seconds: number): void {
+  /** On some devices the clock stands still meanwhile. */
+  sleep(seconds: number, clockStops = false): void {
     this.isAsleep = true;
     this.network.later(seconds, () => {
       this.isAsleep = false;
+      if (clockStops) this.offset -= seconds;
       this.wire.reconnect();
     });
+  }
+
+  /** Compares what this player can do with what they should be able to, according to whoever runs the room. */
+  check(host: OnlineRoom | undefined): void {
+    const { room } = this;
+    const isHere = !this.isAsleep && !this.isOffline && !this.isGone && !room.ending && host?.phase === 'playing' && !host.round.left.has(this.id);
+    this.shutOutFor = isHere && Page.canPlay(host, this.id, 1) && !Page.canPlay(room, this.id, 0) && !room.sentWord ? this.shutOutFor + 0.1 : 0;
+    this.longestShutOut = Math.max(this.longestShutOut, this.shutOutFor);
+  }
+
+  private static canPlay({ round, elapsed, turnGame, phase, clockNow }: OnlineRoom, id: string, spare: number): boolean {
+    if (phase !== 'playing' || !round.players.includes(id)) return false;
+    if (turnGame) return turnGame.currentPlayer === id && elapsed >= turnGame.turnStartsAt && clockNow.left > spare;
+    return elapsed >= 0 && clockNow.left > spare && !(round.progress.get(id)?.isFinished ?? false);
   }
 
   goOffline(seconds: number): void {

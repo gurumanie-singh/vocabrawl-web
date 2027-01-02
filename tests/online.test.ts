@@ -3,6 +3,7 @@
 import { describe, expect, test } from 'vitest';
 import { type Game, GAMES, isTurnBased } from '../src/games/game.ts';
 import { SeededRandom } from '../src/games/random.ts';
+import { findTicket, isExpired, ticketText } from '../src/online/code.ts';
 import { decode, encode } from '../src/online/messages.ts';
 import { OnlineRoom } from '../src/online/room.ts';
 import type { Choice } from '../src/text.ts';
@@ -171,7 +172,7 @@ describe('coming in', () => {
     expect(other.room.ending).toBe('differentVersion');
     expect(network.pages[0]!.room.seats).toHaveLength(1);
     // One that talks differently altogether.
-    network.entries.set('player1', { ...network.entries.get('player1')!, says: '{"version":2,"from":"player1","news":[]}' });
+    network.entries.set('player1', { ...network.entries.get('player1')!, says: '{"version":3,"from":"player1","news":[]}' });
     network.pages[0]!.isAsleep = true;
     expect((await network.add().enter()).room.ending).toBe('differentVersion');
   });
@@ -375,6 +376,66 @@ describe('phones', () => {
     }
   });
 
+  test('a clock that stood still doesn’t shut anyone out of their turn', async () => {
+    for (const game of ['duel', 'fuse', 'grid'] as Game[]) {
+      for (const victim of [0, 1]) {
+        for (const seconds of [6, 12, 20]) {
+          const network = await started(2, game, 40 + seconds);
+          network.pass(6);
+          network.pages[victim]!.sleep(seconds, true);
+          network.pass(seconds + 60);
+          for (const page of network.pages) expect(page.longestShutOut, `${page.id} at ${game}, player ${victim + 1} away for ${seconds}`).toBeLessThan(3);
+          finish(network);
+          agree(network);
+        }
+      }
+    }
+  });
+
+  test('if whoever runs the room goes quiet, the other carries on without waiting', async () => {
+    const network = await started(2, 'duel', 41);
+    const [host, guest] = network.pages as [Page, Page];
+    for (const page of network.pages) page.isPlaying = false;
+    network.pass(5);
+    if (!guest.room.isMyTurn) {
+      host.room.play('SLATE');
+      network.pass(2);
+    }
+    expect(guest.room.isMyTurn).toBe(true);
+    const { length } = guest.room.round.moves;
+    host.sleep(20);
+    network.pass(1);
+    guest.room.play('CRONY');
+    expect(guest.room.sentWord).toBe('CRONY');
+    expect(network.until(() => guest.room.round.moves[length]?.word === 'CRONY', 9)).toBe(true);
+    expect(guest.room).toMatchObject({ isHost: true, ending: null });
+    expect(guest.room.seat('player1').presence).toBe('away');
+    network.pass(20);
+    agree(network);
+    expect(host.room).toMatchObject({ isHost: false, ending: null });
+    expect(host.room.round.moves[length]?.word).toBe('CRONY');
+  });
+
+  test('a word the host played while nobody heard it is played again', async () => {
+    const network = await started(3, 'duel', 43);
+    const [host] = network.pages as [Page];
+    for (const page of network.pages) page.isPlaying = false;
+    network.pass(5);
+    for (const word of ['SLATE', 'CRONY']) {
+      const current = network.pages.find(({ room }) => room.isMyTurn)!;
+      if (current === host) break;
+      current.room.play(word);
+      network.pass(2);
+    }
+    const { length } = host.room.round.moves;
+    host.goOffline(9);
+    network.pass(1);
+    host.room.play('MUDDY');
+    network.pass(20);
+    agree(network);
+    expect(network.pages.map(({ room }) => room.round.moves[length]?.word)).toEqual(['MUDDY', 'MUDDY', 'MUDDY']);
+  });
+
   test('when everyone is cut off at once, nobody is blamed', async () => {
     for (const [index, game] of (['duel', 'grid', 'fuse', 'crack'] as Game[]).entries()) {
       for (const count of [2, 3]) {
@@ -570,8 +631,97 @@ test('slow readers don’t hold up a brawl, and the host can pick another game a
   expect(guest).toMatchObject({ phase: 'gathering', choice: 'blitz', isReady: false });
 });
 
+test('one person who wants a rematch is enough, unless the others leave', async () => {
+  const network = await started(3, 'scramble', 952);
+  network.pages[1]!.wantsMore = true;
+  for (const page of network.pages.filter((_, index) => index !== 1)) page.readsFor = null;
+  finish(network);
+  expect(network.pages[0]!.room.startsIn).toBeNull();
+  const { id } = network.pages[0]!.room.round;
+  network.pass(5);
+  for (const index of [0, 2]) {
+    expect(network.pages[index]!.room.asking.map(({ name }) => name)).toEqual(['player2']);
+    expect(network.pages[index]!.room.startsIn).toBeGreaterThan(12);
+  }
+  network.pages[2]!.leave();
+  network.pass(20);
+  agree(network);
+  for (const { room } of network.open) expect(room.round).toMatchObject({ index: 0, players: ['player1', 'player2'] });
+  expect(network.pages[0]!.room.round.id).not.toBe(id);
+  expect(network.pages[0]!.room.phase).toBe('playing');
+});
+
+describe('how long the hidden word is', () => {
+  test.each(['crack', 'duel'] as const)('%s, as the host picks it', async (game) => {
+    const network = await gather(3, game, 720);
+    const [host, guest] = network.pages as [Page, Page];
+    guest.room.choose(game, 6);
+    expect(guest.room.letters).toBe(5);
+    host.room.choose(game, 6);
+    network.pass(3);
+    for (const { room } of network.pages) expect([room.choice, room.letters]).toEqual([game, 6]);
+    host.room.start();
+    finish(network, game);
+    agree(network, game);
+    for (const { room } of network.pages) {
+      expect(room.round.letters).toBe(6);
+      for (const { guesses, answer } of room.duel?.rounds ?? []) expect([answer, ...guesses.map(({ word }) => word)].every((word) => word.length === 6)).toBe(true);
+    }
+    // The same again for a rematch, and only the usual length in a brawl.
+    host.room.backToLobby();
+    host.room.choose('brawl', 6);
+    expect(host.room.letters).toBe(5);
+  });
+});
+
+describe('a link works for a day', () => {
+  const HOUR = 3600;
+
+  test('then the room closes, unless there’s a match to finish', async () => {
+    const network = await gather(2, 'blitz', 730);
+    const [host, guest] = network.pages as [Page, Page];
+    const skip = (seconds: number) => {
+      // Nothing happens for hours, so there's no need to go through them one by one.
+      for (const { room } of network.pages) room.openedAt! -= seconds * 1000;
+    };
+    expect(guest.room.openedAt).toBe(host.room.openedAt);
+    skip(23.9 * HOUR);
+    network.pass(5);
+    expect(network.open).toHaveLength(2);
+    host.room.start();
+    network.pass(10);
+    skip(HOUR);
+    finish(network);
+    agree(network);
+    expect(network.open).toHaveLength(2);
+    host.room.backToLobby();
+    network.pass(5);
+    expect(host.room.ending).toBe('expired');
+    // All they may have heard is that the host has gone.
+    expect(guest.room.ending).toMatch(/expired|everyoneLeft/);
+    expect(network.entries.has('player1')).toBe(false);
+  });
+
+  test('what’s in a link', () => {
+    const openedAt = Date.UTC(2027, 0, 2, 3, 4);
+    const link = `https://vocabrawl.forfriendsake.com/room/#${ticketText({ code: 'KXTQWR', openedAt })}`;
+    expect(link).toMatch(/#KXTQWR\.[0-9a-z]{5}$/);
+    expect(findTicket(link)).toEqual({ code: 'KXTQWR', openedAt });
+    expect(findTicket(` ${link}\n`)).toEqual({ code: 'KXTQWR', openedAt });
+    // Links from before they said when, and codes that were typed in.
+    expect(ticketText({ code: 'KXTQWR', openedAt: null })).toBe('KXTQWR');
+    for (const text of ['https://vocabrawl.forfriendsake.com/room/#KXTQWR', 'KXTQWR', ' kxt qwr ', 'kxt-qwr', 'KXTQWR.', '#KXTQWR.x', '#KXTQWR.<b>']) {
+      expect(findTicket(text), text).toEqual({ code: 'KXTQWR', openedAt: null });
+    }
+    for (const text of ['', '#', 'KXTQW', 'KXTQWRR', 'AEIOUS', 'https://vocabrawl.forfriendsake.com/']) expect(findTicket(text), text).toBeNull();
+    const HOURS = 3_600_000;
+    expect(isExpired(openedAt, openedAt + 23.9 * HOURS)).toBe(false);
+    expect(isExpired(openedAt, openedAt + 24.1 * HOURS)).toBe(true);
+  });
+});
+
 describe('nonsense', () => {
-  const update = { card: { id: 'x', name: 'X', avatar: 1 }, rank: { created: false, roll: 5, id: 'x' }, wants: { games: ['crack'] as Game[], isMix: false }, content: 'c', isReady: false };
+  const update = { card: { id: 'x', name: 'X', avatar: 1 }, rank: { created: false, roll: 5, id: 'x' }, wants: { games: ['crack'] as Game[], isMix: false, letters: 5 as const }, content: 'c', isReady: false };
 
   test('is never believed', async () => {
     expect(decode(encode('x', { update }), 'x')).toMatchObject({ update });
@@ -580,10 +730,10 @@ describe('nonsense', () => {
     expect(read({ progress: good })).toMatchObject({ update: { progress: good } });
     for (const change of [
       { card: { id: 'y', name: 'Y', avatar: 1 } }, { card: { id: 'x', name: 'X', avatar: 99 } }, { rank: { created: true, roll: -1, id: 'x' } },
-      { wants: { games: [], isMix: false } }, { wants: { games: ['chess'], isMix: false } }, { isReady: 'yes' }, { move: { roundID: 'a', index: -1, word: 'A' } },
+      { wants: { games: [], isMix: false } }, { wants: { games: ['chess'], isMix: false } }, { wants: { games: ['crack'], isMix: false, letters: 7 } }, { isReady: 'yes' }, { move: { roundID: 'a', index: -1, word: 'A' } },
       { progress: { ...good, score: 9_999_999 } }, { progress: { ...good, marks: 'ABC' } }, { progress: { ...good, time: null } }, { progress: [] },
     ]) expect(read(change), JSON.stringify(change)).toBe('nonsense');
-    for (const text of ['', '{}', 'null', '[]', '7', '{"version":1,"from":"x","body":{}}', '{"version":1,"from":"x","body":{"update":{}}}', '{"version":1,"from":"x","body":{"snapshot":{"_0":{}}}}']) {
+    for (const text of ['', '{}', 'null', '[]', '7', '{"version":2,"from":"x","body":{}}', '{"version":2,"from":"x","body":{"update":{}}}', '{"version":2,"from":"x","body":{"snapshot":{"_0":{}}}}']) {
       expect(decode(text, 'x'), text).toBe('nonsense');
     }
     expect(decode(encode('x', { update }), 'z')).toBe('nonsense');
@@ -603,7 +753,7 @@ describe('nonsense', () => {
     const wrong: ((snapshot: any) => void)[] = [
       (s) => s.seats.pop(), (s) => s.seats.push(s.seats[0]), (s) => (s.round.players = []), (s) => s.round.players.push('ghost'), (s) => (s.round.moves[0].player = 'ghost'),
       (s) => delete s.round, (s) => (s.phase = 'scores'), (s) => (s.phase = 'handoff'), (s) => (s.host.id = 'player2'), (s) => (s.round.left = ['ghost']),
-      (s) => (s.round.progress.ghost = Object.values(s.round.progress)[0]), (s) => (s.round.seed = 1.5), (s) => (s.setup.games = Array(9).fill('crack')), (s) => (s.round.elapsed = 'now'),
+      (s) => (s.round.progress.ghost = Object.values(s.round.progress)[0]), (s) => (s.round.seed = 1.5), (s) => (s.setup.games = Array(9).fill('crack')), (s) => (s.round.elapsed = 'now'), (s) => (s.round.letters = 3), (s) => (s.openedAt = 'yesterday'),
     ];
     for (const go of wrong) expect(change(go), String(go)).toBe('nonsense');
     // Extra things are left behind, and long names are cut.
@@ -622,12 +772,13 @@ test('random trouble never leaves anyone stuck', async () => {
       network.pass(1 + random.unit() * 40);
       const page = network.pages[random.int(count)]!;
       if (page.isGone) continue;
-      const kind = random.int(6);
+      const kind = random.int(7);
       if (kind === 0) page.vanish(random.chance(0.5));
       else if (kind === 1) page.leave();
       else if (kind === 2) page.sleep(1 + random.unit() * 25);
       else if (kind === 3) page.goOffline(1 + random.unit() * 25);
       else if (kind === 4) network.pages.forEach((each) => each.isGone || each.goOffline(1 + random.unit() * 25));
+      else if (kind === 5) page.sleep(1 + random.unit() * 25, true);
       else page.readsFor = random.chance(0.5) ? null : 0.1;
     }
     // Now they're left alone.
@@ -638,6 +789,8 @@ test('random trouble never leaves anyone stuck', async () => {
       || (network.open.every(({ room }) => room.phase === 'gathering') && network.disagreements.length === 0), 2400);
     expect(isSettled, `match ${seed} got stuck: ${states(network)}`).toBe(true);
     if (network.open.length > 1) agree(network, `match ${seed}`);
+    // Nobody had to sit there while it was their turn.
+    for (const page of network.pages) expect(page.longestShutOut, `match ${seed}: ${page.id}`).toBeLessThan(9);
     // Whoever is out of the room was told why, and nobody plays on alone.
     network.pass(40);
     for (const { room, isGone, id } of network.pages) {

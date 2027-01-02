@@ -12,7 +12,7 @@ export interface MessageOptions {
   /** True while something is being looked for. */
   isBusy?: boolean;
   onClose: () => void;
-  actions?: HTMLElement[];
+  actions?: (HTMLElement | false)[];
 }
 
 /** A screen with little to say: something is on its way, or something has ended. */

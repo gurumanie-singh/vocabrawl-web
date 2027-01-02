@@ -4,7 +4,7 @@
 
 The word games of the Vocabrawl iPhone app, in the browser. Send your friends a link and play them online, share one screen, or take on bots that keep up with you. There's nothing to install and no account.
 
-![Vocabrawl. Seven quick word games.](public/og.png)
+![Vocabrawl. Eight quick word games.](public/og.png)
 
 | Game | What you do |
 |---|---|
@@ -15,8 +15,9 @@ The word games of the Vocabrawl iPhone app, in the browser. Send your friends a 
 | Ladder | Get to the last word, one letter at a time |
 | Fuse | Use the letters in a word before the fuse burns out |
 | Blitz | Pick the word that fits the meaning |
+| Flock | Sort sixteen words into four groups |
 
-Brawl plays three of them in a row. **How to play**, next to Play, teaches each one in under a minute.
+The hidden word in Crack and Duel has four, five or six letters, as you like. Brawl plays three of the games in a row. **How to play**, next to Play, teaches each one in under a minute.
 
 ## Run it
 
@@ -59,7 +60,7 @@ The pages talk through a [Firebase Realtime Database](https://firebase.google.co
 
 `database.rules.json` decides who may read and write what: knowing a room's code lets you in, and you can only speak for yourself. Changing that file changes nothing by itself. Paste it into the project's [rules](https://console.firebase.google.com/project/vocabrawl-71b20/database/vocabrawl-71b20-default-rtdb/rules) and press Publish.
 
-Rooms from before yesterday are cleared away whenever somebody opens a new one. Players sign in anonymously, without noticing, and Firebase forgets them after 30 days.
+Links and codes work for 24 hours. A link says when its room was opened, so an old one is told apart from a mistyped one, also when its code has been used again since. Rooms from before yesterday are cleared away whenever somebody opens a new one. Players sign in anonymously, without noticing, and Firebase forgets them after 30 days.
 
 ## The same as the app
 

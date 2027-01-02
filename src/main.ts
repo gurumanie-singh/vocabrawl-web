@@ -3,6 +3,7 @@ import './styles/tiles.css';
 import './styles/home.css';
 import './styles/setup.css';
 import './styles/play.css';
+import './styles/keyboard.css';
 import './styles/scores.css';
 import './styles/room.css';
 import './styles/lesson.css';
@@ -49,10 +50,10 @@ function make(route: Route, from: Route | null): Screen {
   const close = () => router.close();
   if (isChoice(route)) return new SetupScreen(route, { close, start: startMatch, open: enterRoom, teach });
   if (route === 'room') {
-    const { code } = router;
-    if (code) return new InvitationScreen(code, { close, retype: () => router.leaveCode(), enter: enterRoom, onView, teach });
+    const { ticket, isTyped } = router;
+    if (ticket) return new InvitationScreen(ticket, isTyped, { close, home: () => router.goHome(), retype: () => router.leaveCode(), enter: enterRoom, onView, teach });
     return new CodeScreen(close, (typed) => {
-      router.enterRoom(typed);
+      router.enterRoom(typed, true);
       open('room');
     });
   }
@@ -69,7 +70,7 @@ function startMatch(room: Room): void {
 
 /** A room has an address of its own, so a reload goes back into it. */
 function enterRoom(room: OnlineRoom): void {
-  router.enterRoom(room.code);
+  router.enterRoom(room.ticket);
   page = 'room';
   document.title = pageTitle(page);
   const leave = (go: () => void) => () => {
@@ -78,7 +79,7 @@ function enterRoom(room: OnlineRoom): void {
   };
   show(new MatchScreen(room, {
     leave: leave(() => router.close()), done: leave(() => router.goHome()), onView, onTop: tint,
-    link: router.link(room.code), again: () => open('room'), retype: () => router.leaveCode(), teach,
+    link: router.link(room.ticket), again: () => open('room'), retype: () => router.leaveCode(), teach,
   }));
 }
 
@@ -144,16 +145,23 @@ matchMedia('(prefers-color-scheme: dark)').addEventListener('change', tint);
 addEventListener('storage', (event) => forget(event.key));
 
 document.addEventListener('keydown', (event) => {
-  if (event.ctrlKey || event.metaKey || event.altKey || event.isComposing) return;
-  const target = event.target as Element;
-  if (event.key !== 'Escape') {
+  if (event.ctrlKey || event.metaKey || event.altKey) return;
+  const key = typedKey(event);
+  const target = event.target instanceof Element ? event.target : document.body;
+  if (key !== 'Escape') {
     // Someone typing a name, or a control that has the keyboard's attention.
     if (target.closest('input[type="text"]')) return;
-    if (/^(Enter| |Arrow.*)$/.test(event.key) && target.closest(event.key === 'Enter' ? 'button, a, summary' : 'button, a, input, summary')) return;
-    if (event.repeat && event.key !== 'Backspace') return;
+    if (/^(Enter| |Arrow.*)$/.test(key) && target.closest(key === 'Enter' ? 'button, a, summary' : 'button, a, input, summary')) return;
+    if (event.repeat && key !== 'Backspace') return;
   }
-  if ((lesson ?? screen)?.key?.(event.key)) event.preventDefault();
+  if ((lesson ?? screen)?.key?.(key)) event.preventDefault();
 });
+
+/** With a keyboard that's set to another alphabet, a key still has a place, and that place has a Latin letter. */
+function typedKey({ key, code }: KeyboardEvent): string {
+  const isForeign = key === 'Process' || key === 'Unidentified' || (key.length === 1 && key > '~');
+  return (isForeign && /^Key([A-Z])$/.exec(code)?.[1]) || key;
+}
 
 // The address changes without loading a page, and the icon would be looked for in the wrong folder.
 for (const link of document.querySelectorAll<HTMLLinkElement>('link[rel*="icon"], link[rel="manifest"]')) link.setAttribute('href', link.href);

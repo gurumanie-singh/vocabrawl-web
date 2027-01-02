@@ -1,17 +1,18 @@
 import { CrackGame } from '../../games/crack.ts';
+import { FlockGame } from '../../games/flock.ts';
 import { GridGame } from '../../games/grid.ts';
 import type { Standing } from '../../games/ranking.ts';
 import type { Seat } from '../../match/players.ts';
 import type { Room } from '../../match/room.ts';
 import { OnlineRoom } from '../../online/room.ts';
 import { record } from '../../store/record.ts';
-import { capitalized, deserted, number, result, summary, TITLE } from '../../text.ts';
+import { asking, capitalized, deserted, number, result, summary, TITLE, waitingFor } from '../../text.ts';
 import { closeButton } from '../../ui/controls.ts';
 import { h, setText } from '../../ui/dom.ts';
 import { isStill } from '../../ui/motion.ts';
 import { avatar } from '../../ui/players.ts';
 import { edge } from '../../ui/theme.ts';
-import { letterTile } from '../../ui/tiles.ts';
+import { groupBar, letterTile } from '../../ui/tiles.ts';
 import type { View } from '../match.ts';
 import { confetti } from './confetti.ts';
 
@@ -52,14 +53,27 @@ export class ScoresView implements View {
     const { room } = this;
     const online = room instanceof OnlineRoom ? room : null;
     if (online?.ending === 'everyoneLeft') return this.part(online);
-    const waitingFor = online?.waitingFor.filter(({ id }) => id !== online.me) ?? [];
-    this.next.disabled = online?.isReady ?? false;
-    setText(this.next, this.next.disabled ? `Waiting for ${waitingFor.length === 1 ? waitingFor[0]!.name : 'the others'}` : room.isLastRound ? 'Play again' : 'Next round');
-    const seconds = online?.startsIn;
-    setText(this.others, !online ? '' : !online.isConnected ? 'Reconnecting' : typeof seconds === 'number' ? `Starts by itself in ${Math.ceil(seconds)}` : '');
+    const hasChair = online?.hasChair ?? true;
+    this.next.disabled = !hasChair || (online?.isReady ?? false);
+    setText(this.next, !hasChair ? 'You’re in next round' : this.next.disabled ? waitingFor(this.busy(online!)) : room.isLastRound ? 'Play again' : 'Next round');
+    setText(this.others, online ? this.news(online) : '');
     this.others.hidden = this.others.textContent === '';
     this.change.hidden = !online?.isHost || !room.isLastRound;
     this.done.hidden = !room.isLastRound;
+  }
+
+  /** Who hasn't said that they're ready. */
+  private busy(online: OnlineRoom): string[] {
+    const names = online.waitingFor.filter(({ id }) => id !== online.me).map(({ name }) => name);
+    return names.length > 0 ? names : ['the others'];
+  }
+
+  private news(online: OnlineRoom): string {
+    if (!online.isConnected) return 'Reconnecting';
+    const { startsIn, asking: others, isReady } = online;
+    if (startsIn === null) return '';
+    const wish = others.length > 0 && !isReady ? `${asking(others.map(({ name }) => name))}. ` : '';
+    return `${wish}Starts by itself in ${Math.ceil(startsIn)}`;
   }
 
   /** Nobody is left to play another round with. */
@@ -145,13 +159,17 @@ export class ScoresView implements View {
   private answers(): HTMLElement | null {
     const { round, bank } = this.room;
     if (round.game === 'crack') {
-      const { answer } = CrackGame.deal(round.seed, bank);
+      const { answer } = CrackGame.deal(round.seed, bank, round.letters);
       return h('div', { class: 'answers' }, h('h2', {}, 'The word'),
         h('div', { class: 'answer', role: 'img', 'aria-label': answer }, ...[...answer].map((letter) => letterTile(letter, 'sage'))));
     }
     if (round.game === 'grid') {
       const words = GridGame.deal(round.seed, bank).everydayWords.slice(0, 3);
       return h('div', { class: 'answers' }, h('h2', {}, 'Longest on the board'), h('p', {}, words.map(capitalized).join(', ')));
+    }
+    if (round.game === 'flock') {
+      const { groups } = FlockGame.deal(round.seed, bank);
+      return h('div', { class: 'answers' }, h('h2', {}, 'The groups'), h('div', { class: 'groups' }, ...groups.map(groupBar)));
     }
     return null;
   }

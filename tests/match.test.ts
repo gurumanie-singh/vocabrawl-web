@@ -154,15 +154,28 @@ describe('a brawl', () => {
 
 test('matched bots keep up from one match to the next', () => {
   let skill = 0.3;
-  const { room, pass } = table({ games: ['crack'], seats: withBots(0, 3, 0.3), skill: () => skill });
+  const { room, pass } = table({ games: ['crack'], seats: withBots(0, 3, 0), skill: () => skill });
   const strengths = () => room.seats.flatMap((seat) => seat.skill ?? []).map((value) => Number(value.toFixed(2)));
-  expect(strengths()).toEqual([0.3, 0.24, 0.36]);
+  expect(strengths()).toEqual([0.3, 0.18, 0.38]);
   pass(5);
   room.report(done(1));
   pass(2);
   skill = 0.5;
   room.next();
-  expect(strengths()).toEqual([0.5, 0.44, 0.56]);
+  expect(strengths()).toEqual([0.5, 0.38, 0.58]);
+});
+
+test('matched bots stay close to the player during a race', () => {
+  const seats = () => withBots(0, 1, 0.5, () => 0);
+  const score = (mine: number, isMatched: boolean) => {
+    const { room, pass } = table({ games: ['grid'], seats: seats(), isMatched }, 5);
+    pass(Room.COUNTDOWN + 5);
+    room.report(progress({ score: mine, steps: 1, time: 4 }));
+    pass(60);
+    return room.progressOf(room.round.players[1]!).score;
+  };
+  expect(score(0, true)).toBeLessThan(score(0, false));
+  expect(score(9000, true)).toBeGreaterThan(score(9000, false));
 });
 
 test('nobody shares a colour with anyone else', () => {
@@ -194,7 +207,7 @@ describe.each(GAMES)('%s never gets stuck', (game) => {
         if (room.phase !== 'playing' || room.elapsed < 0) return room.phase === 'scores';
         if (isTurnBased(game)) {
           if (room.isMyTurn && random.chance(0.05 * care)) {
-            const words = room.fuse ? bank.fuse.get(1 + random.int(3))![0]!.examples : bank.answers;
+            const words = room.fuse ? bank.fuse.get(1 + random.int(3))![0]!.examples : bank.answers(5);
             room.play(words[random.int(words.length)]!);
           }
         } else if (random.chance(0.02 * care)) {
